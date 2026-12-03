@@ -229,3 +229,209 @@ export function ProjectsWorkspace() {
         </section>
       )}
 
+      {/* PROJECTS & DETAIL DASHBOARD */}
+      {tab === 'overview' && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {/* Project List */}
+          <div className="space-y-3 lg:col-span-4">
+            {visibleProjects.length === 0 ? (
+              <EmptyState
+                title={showArchived ? 'No archived projects' : 'No projects yet'}
+                description="Create your first project to organize milestones, tasks, and timelines."
+                actionLabel={!showArchived ? 'New Project' : undefined}
+                onAction={!showArchived ? () => setCreateOpen(true) : undefined}
+              />
+            ) : (
+              visibleProjects.map((project) => {
+                const stats = computeProjectProgress(project, tasks);
+                const selected = activeProject?.id === project.id;
+                return (
+                  <button
+                    key={project.id}
+                    type="button"
+                    onClick={() => setSelectedProjectId(project.id)}
+                    className={`ws-card block w-full p-4 text-left transition-all ${
+                      selected
+                        ? 'border-[#6D4CC3] ring-2 ring-[#A78BFA]/30'
+                        : 'hover:border-[#A78BFA]'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className="h-3 w-3 shrink-0 rounded-full"
+                          style={{ backgroundColor: project.color }}
+                        />
+                        <h3 className="truncate font-display text-sm font-bold text-[var(--ws-text)]">
+                          {project.name}
+                        </h3>
+                      </div>
+                      <span className="font-mono text-xs font-semibold tabular-nums text-[#6D4CC3] dark:text-[#C8B2FF]">
+                        {stats.percent}%
+                      </span>
+                    </div>
+                    <p className="mt-1.5 line-clamp-2 text-xs text-[var(--ws-text-secondary)]">
+                      {project.description || 'No description'}
+                    </p>
+                    <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[var(--ws-surface-soft)]">
+                      <div
+                        className="h-full rounded-full"
+                        style={{ width: `${stats.percent}%`, backgroundColor: project.color }}
+                      />
+                    </div>
+                    <p className="mt-2 text-[11px] text-[var(--ws-text-secondary)]">
+                      {project.status.replace('_', ' ')} · {stats.completedTasks}/{stats.totalTasks} tasks · Due{' '}
+                      {formatShortDate(project.endDate)}
+                    </p>
+                  </button>
+                );
+              })
+            )}
+          </div>
+
+          {/* Active Project Detail Dashboard */}
+          <div className="lg:col-span-8">
+            {activeProject ? (
+              <div className="ws-card space-y-6 p-6">
+                <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--ws-border)] pb-5">
+                  <div className="min-w-0 flex-1">
+                    <input
+                      type="text"
+                      value={activeProject.name}
+                      onChange={(e) => updateProject(activeProject.id, { name: e.target.value })}
+                      className="w-full bg-transparent font-display text-xl font-bold text-[var(--ws-text)] focus:outline-none"
+                    />
+                    <textarea
+                      rows={2}
+                      value={activeProject.description}
+                      onChange={(e) => updateProject(activeProject.id, { description: e.target.value })}
+                      placeholder="Project description..."
+                      className="mt-1.5 w-full bg-transparent text-sm text-[var(--ws-text-secondary)] focus:outline-none"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => updateProject(activeProject.id, { archived: !activeProject.archived })}
+                      className="flex h-9 items-center gap-1.5 rounded-xl border border-[var(--ws-border)] px-3 text-xs font-medium text-[var(--ws-text-secondary)] hover:bg-[var(--ws-surface-soft)]"
+                    >
+                      {activeProject.archived ? (
+                        <>
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          <span>Restore</span>
+                        </>
+                      ) : (
+                        <>
+                          <Archive className="h-3.5 w-3.5" />
+                          <span>Archive</span>
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteProject(activeProject.id)}
+                      className="flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--ws-border)] text-[var(--ws-error-text)] hover:bg-[#FCE7F3]"
+                      aria-label="Delete project"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Metadata & Color Picker */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
+                  <div>
+                    <label className="mb-1 block text-xs text-[var(--ws-text-secondary)]">Status</label>
+                    <select
+                      value={activeProject.status}
+                      onChange={(e) =>
+                        updateProject(activeProject.id, { status: e.target.value as ProjectStatus })
+                      }
+                      className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2 text-xs font-medium text-[var(--ws-text)]"
+                    >
+                      <option value="planning">Planning</option>
+                      <option value="active">Active</option>
+                      <option value="on_hold">On Hold</option>
+                      <option value="completed">Completed</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-[var(--ws-text-secondary)]">Start Date</label>
+                    <input
+                      type="date"
+                      value={activeProject.startDate}
+                      onChange={(e) => updateProject(activeProject.id, { startDate: e.target.value })}
+                      className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2 font-mono text-xs text-[var(--ws-text)]"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-[var(--ws-text-secondary)]">Target End</label>
+                    <input
+                      type="date"
+                      value={activeProject.endDate}
+                      onChange={(e) => updateProject(activeProject.id, { endDate: e.target.value })}
+                      className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2 font-mono text-xs text-[var(--ws-text)]"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs text-[var(--ws-text-secondary)]">Color Theme</label>
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      {LAVENDER_PALETTE.map((swatch) => (
+                        <button
+                          key={swatch.hex}
+                          type="button"
+                          onClick={() => updateProject(activeProject.id, { color: swatch.hex })}
+                          title={swatch.name}
+                          className={`h-6 w-6 rounded-full transition-transform ${
+                            activeProject.color === swatch.hex ? 'scale-110 ring-2 ring-[#29243A] ring-offset-2' : ''
+                          }`}
+                          style={{ backgroundColor: swatch.hex }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Milestones */}
+                <div>
+                  <h3 className="mb-3 font-display text-sm font-bold text-[var(--ws-text)]">
+                    Milestones ({activeProject.milestones.filter((m) => m.completed).length}/
+                    {activeProject.milestones.length})
+                  </h3>
+                  <div className="space-y-2">
+                    {activeProject.milestones.map((ms) => (
+                      <div
+                        key={ms.id}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-[var(--ws-border)] px-3.5 py-2.5"
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateProject(activeProject.id, {
+                              milestones: activeProject.milestones.map((m) =>
+                                m.id === ms.id ? { ...m, completed: !m.completed } : m
+                              ),
+                            })
+                          }
+                          className="flex min-w-0 items-center gap-2.5 text-left"
+                        >
+                          {ms.completed ? (
+                            <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--ws-success-text)]" />
+                          ) : (
+                            <Circle className="h-4 w-4 shrink-0 text-[var(--ws-text-secondary)]" />
+                          )}
+                          <span className={`truncate text-sm ${ms.completed ? 'line-through opacity-60' : ''}`}>
+                            {ms.title}
+                          </span>
+                        </button>
+                        <span className="shrink-0 font-mono text-xs tabular-nums text-[var(--ws-text-secondary)]">
+                          {formatShortDate(ms.dueDate)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  <form onSubmit={handleAddMilestone} className="mt-3 flex flex-wrap gap-2">
+                    <input
+                      type="text"
+                      value={newMilestoneTitle}
+                      onChange={(e) => setNewMilestoneTitle(e.target.value)}
