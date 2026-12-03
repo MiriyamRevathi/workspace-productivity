@@ -240,3 +240,228 @@ export function NotesWorkspace() {
                     : 'text-[var(--ws-text-secondary)] hover:bg-[var(--ws-surface-soft)]'
                 }`}
               >
+                <span>All Notes</span>
+                <span className="font-mono tabular-nums">{notes.length}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setFavoritesOnly(!favoritesOnly);
+                  setSelectedFolderId(null);
+                }}
+                className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 font-medium ${
+                  favoritesOnly
+                    ? 'bg-[var(--ws-soft-lavender)] text-[#6D4CC3]'
+                    : 'text-[var(--ws-text-secondary)] hover:bg-[var(--ws-surface-soft)]'
+                }`}
+              >
+                <span className="flex items-center gap-1.5">
+                  <Star className="h-3.5 w-3.5" />
+                  <span>Favorites</span>
+                </span>
+                <span className="font-mono tabular-nums">
+                  {notes.filter((n) => n.favorite).length}
+                </span>
+              </button>
+
+              {notebooks.map((nb) => {
+                const nbFolders = folders.filter((f) => f.notebookId === nb.id);
+                const active = selectedNotebookId === nb.id && !selectedFolderId;
+                return (
+                  <div key={nb.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedNotebookId(nb.id);
+                        setSelectedFolderId(null);
+                        setFavoritesOnly(false);
+                      }}
+                      className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 font-medium ${
+                        active
+                          ? 'bg-[var(--ws-soft-lavender)] text-[#6D4CC3]'
+                          : 'text-[var(--ws-text)] hover:bg-[var(--ws-surface-soft)]'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2 truncate">
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: nb.color }}
+                        />
+                        <span className="truncate">{nb.name}</span>
+                      </span>
+                      <span className="font-mono tabular-nums text-[var(--ws-text-secondary)]">
+                        {notes.filter((n) => n.notebookId === nb.id).length}
+                      </span>
+                    </button>
+                    {nbFolders.map((fld) => (
+                      <button
+                        key={fld.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedNotebookId(nb.id);
+                          setSelectedFolderId(fld.id);
+                          setFavoritesOnly(false);
+                        }}
+                        className={`mt-0.5 flex w-full items-center justify-between rounded-lg py-1.5 pl-7 pr-2.5 text-[11px] ${
+                          selectedFolderId === fld.id
+                            ? 'bg-[var(--ws-soft-lavender)] font-semibold text-[#6D4CC3]'
+                            : 'text-[var(--ws-text-secondary)] hover:bg-[var(--ws-surface-soft)]'
+                        }`}
+                      >
+                        <span className="truncate">{fld.name}</span>
+                        <span className="font-mono tabular-nums">
+                          {notes.filter((n) => n.folderId === fld.id).length}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                );
+              })}
+            </div>
+
+            {selectedNotebookId !== 'all' && (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!folderNameInput.trim()) return;
+                  await addFolder(selectedNotebookId, folderNameInput.trim());
+                  setFolderNameInput('');
+                }}
+                className="mt-3 flex gap-1.5 border-t border-[var(--ws-border)] pt-3"
+              >
+                <input
+                  type="text"
+                  value={folderNameInput}
+                  onChange={(e) => setFolderNameInput(e.target.value)}
+                  placeholder="New folder..."
+                  className="min-w-0 flex-1 rounded-lg border border-[var(--ws-border)] bg-[var(--ws-bg)] px-2.5 py-1.5 text-xs"
+                />
+                <button
+                  type="submit"
+                  aria-label="Add folder"
+                  className="rounded-lg bg-[var(--ws-soft-lavender)] px-2 text-[#6D4CC3]"
+                >
+                  <FolderPlus className="h-3.5 w-3.5" />
+                </button>
+              </form>
+            )}
+          </div>
+
+          <div className="ws-card p-4">
+            <div className="mb-3 flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ws-text-secondary)]" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search notes..."
+                  className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] py-1.5 pl-8 pr-2.5 text-xs"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => handleCreateNoteFromTemplate()}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#6D4CC3] text-white hover:bg-[#5B3BB0]"
+                aria-label="Create note"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="max-h-[380px] space-y-1.5 overflow-y-auto">
+              {filteredNotes.map((note) => (
+                <button
+                  key={note.id}
+                  type="button"
+                  onClick={() => setSelectedNoteId(note.id)}
+                  className={`block w-full rounded-xl border px-3 py-2.5 text-left transition-colors ${
+                    activeNote?.id === note.id
+                      ? 'border-[#6D4CC3] bg-[var(--ws-soft-lavender)]/60'
+                      : 'border-transparent hover:bg-[var(--ws-surface-soft)]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-xs font-semibold text-[var(--ws-text)]">
+                      {note.title}
+                    </span>
+                    {note.favorite && <Star className="h-3 w-3 shrink-0 fill-[#E8B86D] text-[#E8B86D]" />}
+                  </div>
+                  <p className="mt-0.5 truncate text-[11px] text-[var(--ws-text-secondary)]">
+                    {note.content.replace(/[#*`]/g, '').slice(0, 64)}
+                  </p>
+                </button>
+              ))}
+            </div>
+          </div>
+        </aside>
+
+        {/* Column 2: Markdown Editor & Preview + Backlinks */}
+        <section className="lg:col-span-9">
+          {activeNote ? (
+            <div className="ws-card flex min-h-[640px] flex-col p-6">
+              {/* Top Editor Toolbar */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--ws-border)] pb-4">
+                <input
+                  type="text"
+                  value={activeNote.title}
+                  onChange={(e) => updateNote(activeNote.id, { title: e.target.value })}
+                  className="min-w-0 flex-1 bg-transparent font-display text-xl font-bold text-[var(--ws-text)] focus:outline-none"
+                />
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value=""
+                    onChange={(e) => {
+                      if (e.target.value) handleCreateNoteFromTemplate(e.target.value);
+                    }}
+                    aria-label="Create note from template"
+                    className="h-8 rounded-lg border border-[var(--ws-border)] bg-[var(--ws-bg)] px-2.5 text-xs text-[var(--ws-text)]"
+                  >
+                    <option value="">+ From Template</option>
+                    {NOTE_TEMPLATES.map((tpl) => (
+                      <option key={tpl.id} value={tpl.id}>
+                        {tpl.name}
+                      </option>
+                    ))}
+                  </select>
+
+                  <div className="flex rounded-lg bg-[var(--ws-surface-soft)] p-0.5 text-xs">
+                    {(['write', 'split', 'preview'] as const).map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setEditorMode(m)}
+                        className={`rounded-md px-2.5 py-1 capitalize font-medium ${
+                          editorMode === m
+                            ? 'bg-[var(--ws-surface)] text-[#6D4CC3] shadow-sm'
+                            : 'text-[var(--ws-text-secondary)]'
+                        }`}
+                      >
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => updateNote(activeNote.id, { favorite: !activeNote.favorite })}
+                    aria-label="Toggle favorite"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--ws-border)] hover:bg-[var(--ws-soft-lavender)]"
+                  >
+                    <Star
+                      className={`h-4 w-4 ${
+                        activeNote.favorite ? 'fill-[#E8B86D] text-[#E8B86D]' : 'text-[var(--ws-text-secondary)]'
+                      }`}
+                    />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await updateNote(activeNote.id, {}, true);
+                      showToast('Saved version snapshot');
+                    }}
+                    className="flex h-8 items-center gap-1 rounded-lg border border-[var(--ws-border)] px-2.5 text-xs font-medium text-[var(--ws-text)] hover:border-[#A78BFA]"
+                  >
+                    <Clock className="h-3.5 w-3.5 text-[#6D4CC3]" />
