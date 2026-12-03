@@ -178,3 +178,177 @@ export function CalendarStudio() {
 
   const handleExportICS = () => {
     const ics = exportEventsToICS(events);
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `worksphere-calendar-${todayKey}.ics`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Exported calendar (.ics)');
+  };
+
+  const handleDropOnDay = async (e: React.DragEvent, targetDateKey: string, hour?: number) => {
+    e.preventDefault();
+    const raw = e.dataTransfer.getData('text/plain');
+    if (raw.startsWith('task:')) {
+      await scheduleTaskOnDate(raw.slice(5), targetDateKey, hour ?? 10);
+    } else if (raw.startsWith('event:')) {
+      await rescheduleEvent(raw.slice(6), targetDateKey, hour);
+    }
+  };
+
+  const weekDayKeys = useMemo(() => {
+    const ws = getStartOfWeek(anchorDate, preferences.weekStartsOn);
+    return Array.from({ length: 7 }, (_, i) => toDateKey(new Date(ws.getTime() + i * 86400000)));
+  }, [anchorDate, preferences.weekStartsOn]);
+
+  const monthDayKeys = useMemo(() => {
+    const startKey = toDateKey(rangeBounds.start);
+    return Array.from({ length: 35 }, (_, i) => addDays(startKey, i));
+  }, [rangeBounds.start]);
+
+  return (
+    <div className="mx-auto max-w-[1400px] space-y-5">
+      {/* Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1 rounded-xl border border-[var(--ws-border)] bg-[var(--ws-surface)] p-1">
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              aria-label="Previous period"
+              className="rounded-lg p-1.5 text-[var(--ws-text-secondary)] hover:bg-[var(--ws-soft-lavender)] hover:text-[#6D4CC3]"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setAnchorDate(new Date())}
+              className="rounded-lg px-2.5 py-1 text-xs font-semibold text-[var(--ws-text)] hover:bg-[var(--ws-soft-lavender)]"
+            >
+              Today
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate(1)}
+              aria-label="Next period"
+              className="rounded-lg p-1.5 text-[var(--ws-text-secondary)] hover:bg-[var(--ws-soft-lavender)] hover:text-[#6D4CC3]"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+          <h2 className="font-display text-base font-bold text-[var(--ws-text)]">
+            {anchorDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+          </h2>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center gap-1 rounded-xl bg-[var(--ws-surface-soft)] p-1">
+            {(['day', 'week', 'month', 'agenda'] as CalendarViewMode[]).map((v) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => setMode(v)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold capitalize transition-colors ${
+                  mode === v
+                    ? 'bg-[var(--ws-surface)] text-[#6D4CC3] shadow-sm dark:text-[#D1C1FF]'
+                    : 'text-[var(--ws-text-secondary)]'
+                }`}
+              >
+                {v}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={handleExportICS}
+            className="flex h-9 items-center gap-1.5 rounded-xl border border-[var(--ws-border)] bg-[var(--ws-surface)] px-3 text-xs font-semibold text-[var(--ws-text)] hover:border-[#A78BFA]"
+          >
+            <Download className="h-3.5 w-3.5 text-[#6D4CC3]" />
+            <span>Export ICS</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => openNewEventModal()}
+            className="flex h-9 items-center gap-1.5 rounded-xl bg-[#6D4CC3] px-3.5 text-xs font-semibold text-white hover:bg-[#5B3BB0]"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>New Event</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Overlap Warning */}
+      {overlaps.length > 0 && (
+        <div className="flex items-center gap-3 rounded-xl border border-[#E8B86D] bg-[#E8B86D]/15 px-4 py-3 text-xs text-[var(--ws-warning-text)]">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <span>
+            Schedule overlap detected ({overlaps.length}): &ldquo;{overlaps[0].eventA.title}&rdquo; overlaps with
+            &ldquo;{overlaps[0].eventB.title}&rdquo;. Drag either event onto another day to resolve.
+          </span>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
+        {/* Calendar Surface */}
+        <div className="xl:col-span-9">
+          {/* DAY VIEW */}
+          {mode === 'day' && (
+            <div className="ws-card p-5">
+              <h3 className="mb-4 font-display text-sm font-bold text-[var(--ws-text)]">
+                {anchorDate.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+              </h3>
+              <div className="divide-y divide-[var(--ws-border)]">
+                {Array.from({ length: 14 }, (_, idx) => idx + 7).map((hour) => {
+                  const dateKey = toDateKey(anchorDate);
+                  const slotEvents = expandedEvents.filter((evt) => {
+                    const d = new Date(evt.start);
+                    return toDateKey(d) === dateKey && d.getHours() === hour;
+                  });
+                  return (
+                    <div
+                      key={hour}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => handleDropOnDay(e, dateKey, hour)}
+                      className="grid min-h-[54px] grid-cols-[72px_1fr] items-start gap-3 py-2"
+                    >
+                      <span className="font-mono text-xs tabular-nums text-[var(--ws-text-secondary)]">
+                        {String(hour).padStart(2, '0')}:00
+                      </span>
+                      <div className="space-y-1.5">
+                        {slotEvents.map((evt) => (
+                          <button
+                            key={evt.instanceId}
+                            type="button"
+                            draggable
+                            onDragStart={(e) => e.dataTransfer.setData('text/plain', `event:${evt.id}`)}
+                            onClick={() => openEditEventModal(evt)}
+                            className="flex w-full items-center justify-between rounded-xl border border-[var(--ws-border)] bg-[var(--ws-soft-lavender)]/70 px-3.5 py-2 text-left text-xs hover:border-[#6D4CC3]"
+                          >
+                            <div>
+                              <p className="font-semibold text-[var(--ws-text)]">{evt.title}</p>
+                              <p className="text-[11px] text-[var(--ws-text-secondary)]">
+                                {formatTimeFromIso(evt.start)} – {formatTimeFromIso(evt.end)} · {evt.category}
+                              </p>
+                            </div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* WEEK VIEW */}
+          {mode === 'week' && (
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-7">
+              {weekDayKeys.map((dayKey) => {
+                const d = new Date(`${dayKey}T12:00:00`);
+                const dayEvents = expandedEvents.filter((e) => toDateKey(new Date(e.start)) === dayKey);
+                const isToday = dayKey === todayKey;
+                return (
