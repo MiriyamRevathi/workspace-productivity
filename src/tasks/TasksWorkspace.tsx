@@ -403,3 +403,196 @@ export function TasksWorkspace() {
                     <td className="px-4 py-3 text-xs text-[var(--ws-text-secondary)]">
                       {project?.name ?? '—'}
                     </td>
+                    <td className="px-4 py-3 text-xs capitalize text-[var(--ws-text)]">
+                      {task.status.replace('_', ' ')}
+                    </td>
+                    <td className={`px-4 py-3 text-xs capitalize ${priorityTextColor(task.priority)}`}>
+                      {task.priority}
+                    </td>
+                    <td
+                      className={`px-4 py-3 font-mono text-xs tabular-nums ${
+                        overdue ? 'font-semibold text-[var(--ws-error-text)]' : 'text-[var(--ws-text-secondary)]'
+                      }`}
+                    >
+                      {formatShortDate(task.dueDate)}
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-[var(--ws-text-secondary)]">
+                      {formatMinutesHuman(task.estimatedMinutes)} / {formatMinutesHuman(task.actualMinutes)}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          startTimer({
+                            taskId: task.id,
+                            projectId: task.projectId,
+                            description: task.title,
+                          });
+                        }}
+                        aria-label={`Start timer for ${task.title}`}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--ws-text-secondary)] hover:bg-[var(--ws-soft-lavender)] hover:text-[#6D4CC3]"
+                      >
+                        <Play className="h-3.5 w-3.5" />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* PRIORITY MATRIX VIEW */}
+      {viewMode === 'priority' && filteredTasks.length > 0 && (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {(['urgent', 'high', 'medium', 'low'] as Priority[]).map((level) => {
+            const items = filteredTasks.filter((t) => t.priority === level);
+            return (
+              <section key={level} className="ws-card p-5">
+                <div className="mb-3 flex items-center justify-between border-b border-[var(--ws-border)] pb-2.5">
+                  <h3 className={`font-display text-sm font-bold capitalize ${priorityTextColor(level)}`}>
+                    {level} Priority
+                  </h3>
+                  <span className="font-mono text-xs tabular-nums text-[var(--ws-text-secondary)]">
+                    {items.length} tasks
+                  </span>
+                </div>
+                {items.length === 0 ? (
+                  <p className="py-4 text-xs text-[var(--ws-text-secondary)]">No tasks at this priority.</p>
+                ) : (
+                  <div className="divide-y divide-[var(--ws-border)]">
+                    {items.map((task) => (
+                      <button
+                        key={task.id}
+                        type="button"
+                        onClick={() => setSelectedTaskId(task.id)}
+                        className="flex w-full items-center justify-between gap-3 py-2.5 text-left hover:text-[#6D4CC3]"
+                      >
+                        <span className={`truncate text-sm font-medium ${task.status === 'done' ? 'line-through opacity-60' : ''}`}>
+                          {task.title}
+                        </span>
+                        <span className="shrink-0 font-mono text-xs tabular-nums text-[var(--ws-text-secondary)]">
+                          {formatShortDate(task.dueDate)}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </section>
+            );
+          })}
+        </div>
+      )}
+
+      {/* TIMELINE VIEW */}
+      {viewMode === 'timeline' && filteredTasks.length > 0 && (
+        <div className="ws-card overflow-x-auto p-5">
+          <div className="min-w-[820px]">
+            <div className="mb-3 grid grid-cols-[240px_1fr] items-center border-b border-[var(--ws-border)] pb-2 text-xs text-[var(--ws-text-secondary)]">
+              <span className="font-semibold">Task Schedule (21-Day Window)</span>
+              <div className="grid grid-cols-7 text-center font-mono text-[11px]">
+                {[0, 3, 6, 9, 12, 15, 18].map((offset) => (
+                  <span key={offset}>{formatShortDate(addDays(timelineWindow.startKey, offset))}</span>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-2.5">
+              {filteredTasks.map((task) => {
+                const start = task.startDate ?? task.dueDate ?? todayKey;
+                const end = task.dueDate ?? start;
+                const leftDays = Math.max(0, Math.min(timelineWindow.totalDays - 1, diffDays(timelineWindow.startKey, start)));
+                const spanDays = Math.max(1, Math.min(timelineWindow.totalDays - leftDays, diffDays(start, end) + 1));
+                const leftPct = (leftDays / timelineWindow.totalDays) * 100;
+                const widthPct = Math.max(5, (spanDays / timelineWindow.totalDays) * 100);
+                const project = task.projectId ? projectMap.get(task.projectId) : null;
+                return (
+                  <div
+                    key={task.id}
+                    onClick={() => setSelectedTaskId(task.id)}
+                    className="grid cursor-pointer grid-cols-[240px_1fr] items-center gap-3 rounded-lg py-1 hover:bg-[var(--ws-surface-soft)]"
+                  >
+                    <span className="truncate px-2 text-xs font-medium text-[var(--ws-text)]">
+                      {task.title}
+                    </span>
+                    <div className="relative h-7 rounded-lg bg-[var(--ws-surface-soft)]">
+                      <div
+                        className="absolute top-1 flex h-5 items-center overflow-hidden rounded-md px-2 text-[10px] font-semibold text-white"
+                        style={{
+                          left: `${leftPct}%`,
+                          width: `${widthPct}%`,
+                          backgroundColor: project?.color ?? '#6D4CC3',
+                          opacity: task.status === 'done' ? 0.55 : 0.92,
+                        }}
+                      >
+                        <span className="truncate">{formatShortDate(end)}</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* CALENDAR VIEW */}
+      {viewMode === 'calendar' && (
+        <div className="ws-card overflow-hidden p-4">
+          <div className="mb-2 grid grid-cols-7 text-center text-xs font-semibold text-[var(--ws-text-secondary)]">
+            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
+              <div key={d} className="py-2">
+                {d}
+              </div>
+            ))}
+          </div>
+          <div className="grid grid-cols-7 gap-1.5">
+            {calendarDays.map((cell) => {
+              const dayTasks = filteredTasks.filter((t) => t.dueDate === cell.dateKey);
+              const isToday = cell.dateKey === todayKey;
+              return (
+                <div
+                  key={cell.dateKey}
+                  className={`min-h-[104px] rounded-xl border p-2 ${
+                    isToday
+                      ? 'border-[#6D4CC3] bg-[var(--ws-soft-lavender)]/40'
+                      : 'border-[var(--ws-border)] bg-[var(--ws-surface)]'
+                  } ${!cell.inCurrentMonth ? 'opacity-50' : ''}`}
+                >
+                  <span className={`font-mono text-xs font-semibold ${isToday ? 'text-[#6D4CC3]' : 'text-[var(--ws-text-secondary)]'}`}>
+                    {cell.dayNum}
+                  </span>
+                  <div className="mt-1.5 space-y-1">
+                    {dayTasks.slice(0, 3).map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setSelectedTaskId(t.id)}
+                        className="block w-full truncate rounded-md bg-[var(--ws-soft-lavender)] px-1.5 py-0.5 text-left text-[11px] font-medium text-[#6D4CC3] hover:bg-[#6D4CC3] hover:text-white dark:text-[#D1C1FF]"
+                      >
+                        {t.title}
+                      </button>
+                    ))}
+                    {dayTasks.length > 3 && (
+                      <p className="text-[10px] text-[var(--ws-text-secondary)]">
+                        +{dayTasks.length - 3} more
+                      </p>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      <TaskFormModal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        editingTask={editingTask}
+        defaultStatus={modalDefaultStatus}
+      />
+    </div>
+  );
+}
