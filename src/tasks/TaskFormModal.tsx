@@ -174,3 +174,170 @@ export function TaskFormModal({
             <label className="mb-1.5 block text-xs font-semibold text-[var(--ws-text)]">
               Project
             </label>
+            <select
+              value={projectId}
+              onChange={(e) => setProjectId(e.target.value)}
+              className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2.5 text-sm text-[var(--ws-text)] focus:border-[#6D4CC3] focus:outline-none"
+            >
+              <option value="">No project</option>
+              {projects
+                .filter((p) => !p.archived)
+                .map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-[var(--ws-text)]">
+              Priority
+            </label>
+            <select
+              value={priority}
+              onChange={(e) => setPriority(e.target.value as Priority)}
+              className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2.5 text-sm text-[var(--ws-text)] focus:border-[#6D4CC3] focus:outline-none"
+            >
+              <option value="urgent">Urgent</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-[var(--ws-text)]">
+              Status
+            </label>
+            <select
+              value={status}
+              onChange={(e) => setStatus(e.target.value as TaskStatus)}
+              className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2.5 text-sm text-[var(--ws-text)] focus:border-[#6D4CC3] focus:outline-none"
+            >
+              <option value="backlog">Backlog</option>
+              <option value="todo">To Do</option>
+              <option value="in_progress">In Progress</option>
+              <option value="review">In Review</option>
+              <option value="done">Completed</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-[var(--ws-text)]">
+              Start Date
+            </label>
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2.5 text-sm text-[var(--ws-text)] focus:border-[#6D4CC3] focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-[var(--ws-text)]">
+              Due Date
+            </label>
+            <input
+              type="date"
+              value={dueDate}
+              onChange={(e) => setDueDate(e.target.value)}
+              className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2.5 text-sm text-[var(--ws-text)] focus:border-[#6D4CC3] focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-[var(--ws-text)]">
+              Recurrence
+            </label>
+            <select
+              value={recurrence}
+              onChange={(e) => setRecurrence(e.target.value as Recurrence)}
+              className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2.5 text-sm text-[var(--ws-text)] focus:border-[#6D4CC3] focus:outline-none"
+            >
+              <option value="none">One-time</option>
+              <option value="daily">Daily</option>
+              <option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-[var(--ws-text)]">
+              Estimated Duration (minutes)
+            </label>
+            <input
+              type="number"
+              min={0}
+              max={2400}
+              value={estimatedMinutes}
+              onChange={(e) => setEstimatedMinutes(Number(e.target.value))}
+              className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3.5 py-2.5 font-mono text-sm tabular-nums text-[var(--ws-text)] focus:border-[#6D4CC3] focus:outline-none"
+            />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-[var(--ws-text)]">
+              Tags (comma separated)
+            </label>
+            <input
+              type="text"
+              value={tagsText}
+              onChange={(e) => setTagsText(e.target.value)}
+              placeholder="design, deep-work, q1"
+              className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3.5 py-2.5 text-sm text-[var(--ws-text)] focus:border-[#6D4CC3] focus:outline-none"
+            />
+          </div>
+        </div>
+
+        {candidateDeps.length > 0 && (
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-[var(--ws-text)]">
+              Blocked By (Dependencies)
+            </label>
+            <div className="max-h-28 space-y-1.5 overflow-y-auto rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] p-2.5">
+              {candidateDeps.slice(0, 12).map((dep) => {
+                const checked = dependencies.includes(dep.id);
+                return (
+                  <label key={dep.id} className="flex cursor-pointer items-center gap-2 text-xs text-[var(--ws-text)]">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() =>
+                        setDependencies((prev) =>
+                          checked ? prev.filter((id) => id !== dep.id) : [...prev, dep.id]
+                        )
+                      }
+                      className="accent-[#6D4CC3]"
+                    />
+                    <span className="truncate">{dep.title}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <div className="flex items-center justify-end gap-3 border-t border-[var(--ws-border)] pt-4">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-xl border border-[var(--ws-border)] px-4 py-2 text-xs font-semibold text-[var(--ws-text-secondary)] hover:bg-[var(--ws-surface-soft)]"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            className="rounded-xl bg-[#6D4CC3] px-5 py-2 text-xs font-semibold text-white hover:bg-[#5B3BB0]"
+          >
+            {editingTask ? 'Save Changes' : 'Create Task'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
