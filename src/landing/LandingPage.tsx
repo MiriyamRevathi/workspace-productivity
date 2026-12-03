@@ -342,3 +342,169 @@ export function LandingPage() {
             </p>
           </div>
         ) : (
+          <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {filteredPosts.map((post, idx) => {
+              const isLead = idx === 0 && selectedCategory === 'All' && !searchQuery;
+              return (
+                <article
+                  key={post.id}
+                  onClick={() => requestOpenPost(post.id)}
+                  className={`group ws-card flex cursor-pointer flex-col overflow-hidden transition-transform duration-200 hover:-translate-y-0.5 hover:border-[#A855F7] ${
+                    isLead ? 'md:col-span-2 lg:col-span-2' : ''
+                  }`}
+                >
+                  <div className={`relative overflow-hidden ${isLead ? 'h-64 lg:h-72' : 'h-52'}`}>
+                    <ResilientPostImage
+                      src={post.coverImage}
+                      alt={post.title}
+                      accentColor={post.accentColor}
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                    />
+                    <div
+                      className="pointer-events-none absolute inset-x-0 bottom-0 h-16"
+                      style={{
+                        background:
+                          'linear-gradient(to top, rgba(30, 19, 51, 0.55), rgba(30, 19, 51, 0))',
+                      }}
+                    />
+                  </div>
+
+                  <div className="flex flex-1 flex-col justify-between p-6">
+                    <div>
+                      {/* Clean unboxed metadata with typographic separators */}
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--ws-text-secondary)]">
+                        <span className="font-semibold" style={{ color: post.accentColor }}>
+                          {post.category}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span>{post.authorName}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono tabular-nums">{post.readTimeMinutes} min read</span>
+                      </div>
+
+                      <h3
+                        className={`mt-2.5 font-display font-bold leading-snug text-[var(--ws-text)] transition-colors group-hover:text-[#7C3AED] ${
+                          isLead ? 'text-xl lg:text-2xl' : 'text-lg'
+                        }`}
+                      >
+                        {post.title}
+                      </h3>
+
+                      <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-[var(--ws-text-secondary)]">
+                        {post.excerpt}
+                      </p>
+                    </div>
+
+                    <div className="mt-5 flex items-center justify-between border-t border-[var(--ws-border)] pt-4 text-xs">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-[#7C3AED]">
+                        {!currentUser && <Lock className="h-3.5 w-3.5 text-[#EC4899]" />}
+                        <span>{currentUser ? 'Read Full Post' : 'Sign in to Read'}</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void toggleLikeCreativePost(post.id);
+                        }}
+                        aria-label={`Like ${post.title}`}
+                        className="inline-flex items-center gap-1.5 font-mono tabular-nums text-[var(--ws-text-secondary)] hover:text-[#EC4899]"
+                      >
+                        <Heart
+                          className={`h-4 w-4 ${
+                            post.likedByCurrentUser ? 'fill-[#EC4899] text-[#EC4899]' : ''
+                          }`}
+                        />
+                        <span>{post.likes}</span>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Numbered Workflows Capability Section */}
+      <section id="workflows" className="mx-auto max-w-[1280px] px-6 py-12 lg:px-10">
+        <div className="ws-card p-8 lg:p-10">
+          <div className="flex flex-col justify-between gap-6 border-b border-[var(--ws-border)] pb-8 lg:flex-row lg:items-end">
+            <div>
+              <h2 className="font-display text-2xl font-bold text-[var(--ws-text)]">
+                Inside the WorkSphere Operating System
+              </h2>
+              <p className="mt-1.5 max-w-2xl text-sm text-[var(--ws-text-secondary)]">
+                Every creative post translates directly into live tools ready inside your private workspace after sign-in.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={requestEnterWorkspace}
+              className="flex h-11 items-center gap-2 rounded-xl ws-gradient-accent px-5 text-xs font-semibold text-white whitespace-nowrap shrink-0"
+            >
+              <span>{currentUser ? 'Go to Dashboard' : 'Sign In to Enter'}</span>
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="mt-8 grid grid-cols-1 gap-8 md:grid-cols-3">
+            <div>
+              <h3 className="font-display text-base font-bold text-[#7C3AED]">
+                01. Spatial Tasks & Gantt Projects
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-[var(--ws-text-secondary)]">
+                Switch between drag-and-drop Kanban boards, priority matrices, dependency checks,
+                and portfolio Gantt timelines without losing context.
+              </p>
+            </div>
+            <div>
+              <h3 className="font-display text-base font-bold text-[#EC4899]">
+                02. Focus Studio & Time Tracking
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-[var(--ws-text-secondary)]">
+                Run ambient Pomodoro cycles with a live distraction log and reload-resilient project
+                timers that feed directly into your analytics.
+              </p>
+            </div>
+            <div>
+              <h3 className="font-display text-base font-bold text-[#F97316]">
+                03. Linked Knowledge & Automations
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-[var(--ws-text-secondary)]">
+                Connect notes with [[backlinks]], track 12-week habit heatmaps, and build local
+                event-condition-action workflow rules.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Quiet Footer */}
+      <footer className="border-t border-[var(--ws-border)] bg-[var(--ws-surface)]">
+        <div className="mx-auto flex max-w-[1280px] flex-col items-center justify-between gap-4 px-6 py-8 text-xs text-[var(--ws-text-secondary)] sm:flex-row lg:px-10">
+          <span className="font-display font-bold text-[var(--ws-text)]">WorkSphere</span>
+          <span>Local-first personal productivity OS · All accounts and data stay on your device</span>
+          <button
+            type="button"
+            onClick={requestEnterWorkspace}
+            className="font-semibold text-[#7C3AED] hover:underline"
+          >
+            {currentUser ? 'Open Workspace' : 'Sign In'}
+          </button>
+        </div>
+      </footer>
+
+      {/* Creative Post Full Reader Modal (Protected by Login Gate) */}
+      <Modal
+        open={Boolean(activePost)}
+        onClose={() => setActivePostId(null)}
+        title={activePost?.title ?? ''}
+        subtitle={
+          activePost
+            ? `${activePost.category} · ${activePost.authorName} (${activePost.authorRole}) · ${formatShortDate(activePost.publishedAt.slice(0, 10))} · ${activePost.readTimeMinutes} min read`
+            : undefined
+        }
+        maxWidth="max-w-3xl"
+      >
