@@ -508,3 +508,163 @@ export function LandingPage() {
         }
         maxWidth="max-w-3xl"
       >
+        {activePost && (
+          <div className="space-y-5">
+            <div className="overflow-hidden rounded-2xl border border-[var(--ws-border)]">
+              <ResilientPostImage
+                src={activePost.coverImage}
+                alt={activePost.title}
+                accentColor={activePost.accentColor}
+                className="h-64 w-full object-cover"
+              />
+            </div>
+
+            <div className="space-y-4 text-sm leading-relaxed text-[var(--ws-text)]">
+              {activePost.body.split('\n\n').map((para, idx) => (
+                <p key={idx}>{para}</p>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ws-border)] pt-4">
+              <button
+                type="button"
+                onClick={() => void toggleLikeCreativePost(activePost.id)}
+                className="flex items-center gap-2 rounded-xl border border-[var(--ws-border)] px-4 py-2 text-xs font-semibold text-[var(--ws-text)] hover:border-[#EC4899]"
+              >
+                <Heart
+                  className={`h-4 w-4 ${
+                    activePost.likedByCurrentUser ? 'fill-[#EC4899] text-[#EC4899]' : ''
+                  }`}
+                />
+                <span className="font-mono tabular-nums">{activePost.likes} Likes</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setActivePostId(null);
+                  requestEnterWorkspace();
+                }}
+                className="flex items-center gap-2 rounded-xl ws-gradient-accent px-5 py-2.5 text-xs font-semibold text-white"
+              >
+                <span>Apply Inside WorkSphere</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Publish New Creative Post Modal (Protected by Login Gate) */}
+      <Modal
+        open={publishPostModalOpen}
+        onClose={() => setPublishPostModalOpen(false)}
+        title="Publish a Creative Post"
+        subtitle="Share a workflow playbook, studio ritual, or visual system to the WorkSphere landing showcase."
+      >
+        <form onSubmit={handlePublish} className="space-y-4">
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold">Post Title</label>
+            <input
+              type="text"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g., Designing a High-Energy Weekly Creative Sprint"
+              className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3.5 py-2.5 text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold">Short Excerpt</label>
+            <input
+              type="text"
+              required
+              value={excerpt}
+              onChange={(e) => setExcerpt(e.target.value)}
+              placeholder="One-sentence summary shown on the landing feed..."
+              className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3.5 py-2.5 text-sm"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold">Category</label>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value as CreativePostCategory)}
+                className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2 text-xs"
+              >
+                {POST_CATEGORIES.filter((c) => c !== 'All').map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold">Cover Artwork</label>
+              <select
+                value={coverImage}
+                onChange={(e) => setCoverImage(e.target.value)}
+                className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2 text-xs"
+              >
+                {COVER_OPTIONS.map((opt) => (
+                  <option key={opt.url} value={opt.url}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold">Vibrant Accent Color</label>
+            <div className="flex flex-wrap gap-2">
+              {LAVENDER_PALETTE.map((swatch) => (
+                <button
+                  key={swatch.hex}
+                  type="button"
+                  onClick={() => setAccentColor(swatch.hex)}
+                  title={swatch.name}
+                  className={`h-7 w-7 rounded-full ${
+                    accentColor === swatch.hex ? 'ring-2 ring-[#1E1333] ring-offset-2' : ''
+                  }`}
+                  style={{ backgroundColor: swatch.hex }}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold">Full Story</label>
+            <textarea
+              rows={5}
+              required
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              placeholder="Write your creative guide or reflection..."
+              className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] p-3.5 text-sm"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 border-t border-[var(--ws-border)] pt-4">
+            <button
+              type="button"
+              onClick={() => setPublishPostModalOpen(false)}
+              className="rounded-xl border border-[var(--ws-border)] px-4 py-2 text-xs font-semibold"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="rounded-xl ws-gradient-accent px-5 py-2 text-xs font-semibold text-white"
+            >
+              Publish Post
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
