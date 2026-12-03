@@ -612,3 +612,313 @@ export const useWorkSphereStore = create<WorkSphereState>((set, get) => ({
     return habit;
   },
 
+  updateHabit: async (id, patch) => {
+    const existing = get().habits.find((h) => h.id === id);
+    if (!existing) return;
+    const updated: Habit = { ...existing, ...patch };
+    await putItem('habits', updated);
+    set((s) => ({
+      habits: s.habits.map((h) => (h.id === id ? updated : h)),
+    }));
+  },
+
+  deleteHabit: async (id) => {
+    await deleteItem('habits', id);
+    set((s) => ({ habits: s.habits.filter((h) => h.id !== id) }));
+  },
+
+  toggleHabitCompletion: async (id, dateKey = toDateKey()) => {
+    const existing = get().habits.find((h) => h.id === id);
+    if (!existing) return;
+    const nextVal = !existing.completions[dateKey];
+    const nextCompletions = { ...existing.completions };
+    if (nextVal) {
+      nextCompletions[dateKey] = true;
+    } else {
+      delete nextCompletions[dateKey];
+    }
+    const updated: Habit = { ...existing, completions: nextCompletions };
+    await putItem('habits', updated);
+    set((s) => ({
+      habits: s.habits.map((h) => (h.id === id ? updated : h)),
+    }));
+  },
+
+  // --- Goals ---
+  addGoal: async (partial) => {
+    const goal = createGoalEntity(partial);
+    const activity = makeActivity('goal', goal.id, 'created', `Created goal "${goal.title}"`);
+    await Promise.all([putItem('goals', goal), putItem('activities', activity)]);
+    set((s) => ({
+      goals: [goal, ...s.goals],
+      activities: [activity, ...s.activities].slice(0, 80),
+    }));
+    return goal;
+  },
+
+  updateGoal: async (id, patch) => {
+    const existing = get().goals.find((g) => g.id === id);
+    if (!existing) return;
+    const updated: Goal = { ...existing, ...patch, updatedAt: new Date().toISOString() };
+    await putItem('goals', updated);
+    set((s) => ({
+      goals: s.goals.map((g) => (g.id === id ? updated : g)),
+    }));
+  },
+
+  deleteGoal: async (id) => {
+    await deleteItem('goals', id);
+    set((s) => ({ goals: s.goals.filter((g) => g.id !== id) }));
+  },
+
+  // --- Time Tracking ---
+  startTimer: async (params) => {
+    // If another timer is running, stop & save it first
+    if (get().activeTimer) {
+      await get().stopTimer();
+    }
+    const timer = startNewTimer(params);
+    await putItem('activeTimer', timer);
+    set({ activeTimer: timer });
+  },
+
+  pauseTimer: async () => {
+    const current = get().activeTimer;
+    if (!current || !current.isRunning) return;
+    const paused = pauseTimerState(current);
+    await putItem('activeTimer', paused);
+    set({ activeTimer: paused });
+  },
+
+  resumeTimer: async () => {
+    const current = get().activeTimer;
+    if (!current || current.isRunning) return;
+    const resumed = resumeTimerState(current);
+    await putItem('activeTimer', resumed);
+    set({ activeTimer: resumed });
+  },
+
+  stopTimer: async () => {
+    const current = get().activeTimer;
+    if (!current) return null;
+    const entry = finalizeTimerToEntry(current);
+    const activity = makeActivity('time', entry.id, 'logged', `Logged time for "${entry.description}"`);
+
+    const writes: Promise<void>[] = [
+      putItem('timeEntries', entry),
+      deleteItem('activeTimer', current.id),
+      putItem('activities', activity),
+    ];
+
+    // Also increment task actualMinutes if linked
+    let updatedTasks = get().tasks;
+    if (entry.taskId) {
+      const addedMins = Math.max(1, Math.round(entry.durationSeconds / 60));
+      updatedTasks = updatedTasks.map((t) => {
+        if (t.id === entry.taskId) {
+          const nextTask = { ...t, actualMinutes: t.actualMinutes + addedMins, updatedAt: new Date().toISOString() };
+          writes.push(putItem('tasks', nextTask));
+          return nextTask;
+        }
+        return t;
+      });
+    }
+
+    await Promise.all(writes);
+    set((s) => ({
+      activeTimer: null,
+      timeEntries: [entry, ...s.timeEntries],
+      tasks: updatedTasks,
+      activities: [activity, ...s.activities].slice(0, 80),
+    }));
+    return entry;
+  },
+
+  addManualTimeEntry: async (entryInput) => {
+    const entry: TimeEntry = {
+      ...entryInput,
+      id: generateId('tim'),
+      manual: true,
+      createdAt: new Date().toISOString(),
+    };
+    const activity = makeActivity('time', entry.id, 'logged', `Added manual time entry "${entry.description}"`);
+    await Promise.all([putItem('timeEntries', entry), putItem('activities', activity)]);
+    set((s) => ({
+      timeEntries: [entry, ...s.timeEntries],
+      activities: [activity, ...s.activities].slice(0, 80),
+    }));
+    return entry;
+  },
+
+  deleteTimeEntry: async (id) => {
+    await deleteItem('timeEntries', id);
+    set((s) => ({ timeEntries: s.timeEntries.filter((e) => e.id !== id) }));
+  },
+
+  // --- Focus Studio ---
+  recordFocusSession: async (sessionInput) => {
+    const session: FocusSession = {
+      ...sessionInput,
+      id: generateId('foc'),
+    };
+    const activity = makeActivity(
+      'focus',
+      session.id,
+      'completed',
+      `Completed ${session.focusMinutes}m focus session`
+    );
+
+    // Also record a corresponding time entry for unified project analytics
+    const timeEntry: TimeEntry = {
+      id: generateId('tim'),
+      taskId: session.taskId,
+      projectId: session.projectId,
+      description: `Focus Studio (${session.mode})`,
+      startTime: session.startedAt,
+      endTime: session.completedAt,
+      durationSeconds: session.focusMinutes * 60,
+      manual: false,
+      tags: ['focus-studio'],
+      createdAt: session.completedAt,
+    };
+
+    await Promise.all([
+      putItem('focusSessions', session),
+      putItem('timeEntries', timeEntry),
+      putItem('activities', activity),
+    ]);
+
+    set((s) => ({
+      focusSessions: [session, ...s.focusSessions],
+      timeEntries: [timeEntry, ...s.timeEntries],
+      activities: [activity, ...s.activities].slice(0, 80),
+    }));
+    return session;
+  },
+
+  // --- Automation ---
+  addAutomationRule: async (ruleInput) => {
+    const rule: AutomationRule = {
+      ...ruleInput,
+      id: generateId('aut'),
+      runCount: 0,
+      lastRunAt: null,
+      createdAt: new Date().toISOString(),
+    };
+    await putItem('automationRules', rule);
+    set((s) => ({ automationRules: [rule, ...s.automationRules] }));
+    return rule;
+  },
+
+  updateAutomationRule: async (id, patch) => {
+    const existing = get().automationRules.find((r) => r.id === id);
+    if (!existing) return;
+    const updated: AutomationRule = { ...existing, ...patch };
+    await putItem('automationRules', updated);
+    set((s) => ({
+      automationRules: s.automationRules.map((r) => (r.id === id ? updated : r)),
+    }));
+  },
+
+  deleteAutomationRule: async (id) => {
+    await deleteItem('automationRules', id);
+    set((s) => ({
+      automationRules: s.automationRules.filter((r) => r.id !== id),
+    }));
+  },
+
+  runAutomationsNow: async () => {
+    const state = get();
+    const result = evaluateAutomationRules({
+      rules: state.automationRules,
+      tasks: state.tasks,
+      projects: state.projects,
+      habits: state.habits,
+      events: state.events,
+    });
+
+    if (result.logs.length === 0) return 0;
+
+    await Promise.all([
+      bulkPutItems('tasks', result.updatedTasks),
+      bulkPutItems('projects', result.updatedProjects),
+      bulkPutItems('events', result.createdEvents),
+      bulkPutItems('automationRules', result.updatedRules),
+      bulkPutItems('automationLogs', result.logs),
+    ]);
+
+    set((s) => ({
+      tasks: result.updatedTasks,
+      projects: result.updatedProjects,
+      events: [...s.events, ...result.createdEvents],
+      automationRules: result.updatedRules,
+      automationLogs: [...result.logs, ...s.automationLogs].slice(0, 120),
+    }));
+    return result.logs.length;
+  },
+
+  // --- Reviews ---
+  saveReview: async (entryInput) => {
+    const now = new Date().toISOString();
+    const existing = entryInput.id ? get().reviews.find((r) => r.id === entryInput.id) : null;
+    const review: ReviewEntry = existing
+      ? { ...existing, ...entryInput, id: existing.id, updatedAt: now }
+      : {
+          ...entryInput,
+          id: generateId('rev'),
+          createdAt: now,
+          updatedAt: now,
+        };
+    const activity = makeActivity('review', review.id, 'saved', `Saved ${review.type} review (${review.periodKey})`);
+    await Promise.all([putItem('reviews', review), putItem('activities', activity)]);
+    set((s) => ({
+      reviews: existing
+        ? s.reviews.map((r) => (r.id === review.id ? review : r))
+        : [review, ...s.reviews],
+      activities: [activity, ...s.activities].slice(0, 80),
+    }));
+    return review;
+  },
+
+  deleteReview: async (id) => {
+    await deleteItem('reviews', id);
+    set((s) => ({ reviews: s.reviews.filter((r) => r.id !== id) }));
+  },
+
+  // --- Templates ---
+  applyTemplate: async (template) => {
+    const today = toDateKey();
+    let createdProjectId: string | null = null;
+
+    if (template.project) {
+      const p = await get().addProject({
+        name: template.project.name,
+        description: template.project.description,
+        color: template.project.color,
+        startDate: today,
+        endDate: addDays(today, template.project.durationDays),
+        milestones: template.project.milestones.map((title, idx) => ({
+          id: generateId('ms'),
+          title,
+          dueDate: addDays(today, Math.round(((idx + 1) / template.project!.milestones.length) * template.project!.durationDays)),
+          completed: false,
+        })),
+      });
+      createdProjectId = p.id;
+    }
+
+    const createdTaskIds: string[] = [];
+    if (template.tasks) {
+      for (const t of template.tasks) {
+        const created = await get().addTask({
+          title: t.title,
+          priority: t.priority,
+          dueDate: addDays(today, t.dueOffsetDays),
+          estimatedMinutes: t.estimatedMinutes,
+          tags: t.tags,
+          projectId: createdProjectId,
+        });
+        createdTaskIds.push(created.id);
+      }
+    }
+
