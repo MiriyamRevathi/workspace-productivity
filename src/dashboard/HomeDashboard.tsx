@@ -224,3 +224,192 @@ export function HomeDashboard({ onQuickCreateTask }: HomeDashboardProps) {
         </button>
       </section>
 
+      {/* Main 2-Column Workspace Grid */}
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+        {/* Left 7 Columns: Priorities, Projects, Weekly Productivity */}
+        <div className="space-y-6 xl:col-span-7">
+          {/* Today's Priorities */}
+          <section className="ws-card p-6">
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <h3 className="font-display text-base font-bold text-[var(--ws-text)]">
+                  Today&apos;s Priorities
+                </h3>
+                <p className="text-xs text-[var(--ws-text-secondary)]">
+                  Due today, overdue, or flagged urgent
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveView('tasks')}
+                className="flex items-center gap-1 text-xs font-semibold text-[#6D4CC3] hover:underline whitespace-nowrap"
+              >
+                <span>All Tasks</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            {todaysPriorities.length === 0 ? (
+              <p className="py-6 text-center text-sm text-[var(--ws-text-secondary)]">
+                All priority tasks for today are complete.
+              </p>
+            ) : (
+              <div className="divide-y divide-[var(--ws-border)]">
+                {todaysPriorities.map((task) => {
+                  const overdue = isTaskOverdue(task, todayKey);
+                  const project = projects.find((p) => p.id === task.projectId);
+                  return (
+                    <div
+                      key={task.id}
+                      className="flex items-center justify-between gap-3 py-3 transition-colors"
+                    >
+                      <div className="flex min-w-0 items-start gap-3">
+                        <button
+                          type="button"
+                          onClick={() => toggleTaskStatus(task.id, 'done')}
+                          aria-label={`Mark ${task.title} complete`}
+                          className="mt-0.5 shrink-0 text-[var(--ws-text-secondary)] hover:text-[#6D4CC3]"
+                        >
+                          <Circle className="h-4.5 w-4.5" />
+                        </button>
+                        <div className="min-w-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedTaskId(task.id);
+                              setActiveView('tasks');
+                            }}
+                            className="block truncate text-left text-sm font-medium text-[var(--ws-text)] hover:text-[#6D4CC3]"
+                          >
+                            {task.title}
+                          </button>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-[var(--ws-text-secondary)]">
+                            <span className="capitalize">{task.priority}</span>
+                            {project && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span>{project.name}</span>
+                              </>
+                            )}
+                            {task.dueDate && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className={overdue ? 'font-medium text-[var(--ws-error-text)]' : ''}>
+                                  {overdue ? `Overdue (${formatShortDate(task.dueDate)})` : formatShortDate(task.dueDate)}
+                                </span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          startTimer({
+                            taskId: task.id,
+                            projectId: task.projectId,
+                            description: task.title,
+                          })
+                        }
+                        aria-label={`Start timer for ${task.title}`}
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--ws-text-secondary)] transition-colors hover:bg-[var(--ws-soft-lavender)] hover:text-[#6D4CC3]"
+                      >
+                        <Play className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* Project Progress */}
+          <section className="ws-card p-6">
+            <div className="mb-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <FolderKanban className="h-4 w-4 text-[#6D4CC3]" />
+                <h3 className="font-display text-base font-bold text-[var(--ws-text)]">
+                  Active Projects
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveView('projects')}
+                className="flex items-center gap-1 text-xs font-semibold text-[#6D4CC3] hover:underline whitespace-nowrap"
+              >
+                <span>Open Projects</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              {activeProjects.slice(0, 4).map((project) => {
+                const summary = computeProjectProgress(project, tasks, todayKey);
+                return (
+                  <button
+                    key={project.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedProjectId(project.id);
+                      setActiveView('projects');
+                    }}
+                    className="block w-full text-left group"
+                  >
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="truncate text-sm font-semibold text-[var(--ws-text)] group-hover:text-[#6D4CC3]">
+                        {project.name}
+                      </span>
+                      <span className="font-mono text-xs font-semibold tabular-nums text-[var(--ws-text)]">
+                        {summary.percent}%
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[var(--ws-surface-soft)]">
+                      <div
+                        className="h-full rounded-full transition-all"
+                        style={{ width: `${summary.percent}%`, backgroundColor: project.color }}
+                      />
+                    </div>
+                    <p className="mt-1 text-xs text-[var(--ws-text-secondary)]">
+                      {summary.completedTasks}/{summary.totalTasks} tasks ·{' '}
+                      {summary.completedMilestones}/{summary.totalMilestones} milestones · Target{' '}
+                      {formatShortDate(project.endDate)}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* 7-Day Productivity Sparkbar Chart (SVG) */}
+          <section className="ws-card p-6">
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <h3 className="font-display text-base font-bold text-[var(--ws-text)]">
+                  Weekly Momentum
+                </h3>
+                <p className="text-xs text-[var(--ws-text-secondary)]">
+                  Tracked minutes & completed tasks over the past 7 days
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveView('analytics')}
+                className="flex items-center gap-1 text-xs font-semibold text-[#6D4CC3] hover:underline whitespace-nowrap"
+              >
+                <span>Full Analytics</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            {(() => {
+              const maxMins = Math.max(60, ...analytics.weeklySeries.map((d) => d.trackedMinutes));
+              return (
+                <div className="grid grid-cols-7 gap-3 pt-2">
+                  {analytics.weeklySeries.map((day) => {
+                    const heightPct = Math.max(8, Math.round((day.trackedMinutes / maxMins) * 100));
+                    return (
+                      <div key={day.dateKey} className="flex flex-col items-center gap-2">
+                        <span className="font-mono text-[11px] tabular-nums text-[var(--ws-text-secondary)]">
+                          {day.trackedMinutes > 0 ? `${day.trackedMinutes}m` : '—'}
+                        </span>
