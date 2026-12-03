@@ -239,3 +239,235 @@ describe('WorkSphere Productivity OS — Domain & Persistence Suite', () => {
       linkedTaskIds: ['t_1', 't_2'],
     });
 
+    const prog = computeGoalProgress(goal, tasks, [project]);
+    expect(prog.percent).toBe(50);
+    expect(prog.completedMilestones).toBe(1);
+    expect(prog.completedLinkedTasks).toBe(1);
+  });
+
+  it('maintains reliable refresh-safe timer math across pause, resume, and finalize', () => {
+    const t0 = 1_700_000_000_000;
+    const running = startNewTimer({ description: 'Architecture Review', projectId: 'p1', nowMs: t0 });
+    expect(computeElapsedSeconds(running, t0 + 90_000)).toBe(90);
+
+    const paused = pauseTimerState(running, t0 + 90_000);
+    expect(paused.isRunning).toBe(false);
+    // Still 90s even 5 minutes later while paused
+    expect(computeElapsedSeconds(paused, t0 + 390_000)).toBe(90);
+
+    const resumed = resumeTimerState(paused, t0 + 390_000);
+    expect(computeElapsedSeconds(resumed, t0 + 420_000)).toBe(120);
+
+    const entry = finalizeTimerToEntry(resumed, t0 + 420_000);
+    expect(entry.durationSeconds).toBe(120);
+
+    const dist = computeTimeByProject([entry], [createProjectEntity({ id: 'p1', name: 'Core' })]);
+    expect(dist[0].percent).toBe(100);
+  });
+
+  it('validates and executes workflow automation rules and logs actions', () => {
+    expect(validateAutomationRule({ name: '', trigger: 'task_overdue', action: 'mark_review' }).valid).toBe(false);
+
+    const overdueTask = createTaskEntity({
+      id: 't_ov',
+      title: 'Overdue Report',
+      dueDate: addDays(today, -2),
+      status: 'todo',
+    });
+
+    const result = evaluateAutomationRules({
+      rules: [
+        {
+          id: 'r1',
+          name: 'Flag Overdue',
+          description: '',
+          enabled: true,
+          trigger: 'task_overdue',
+          condition: { priority: 'any', projectId: 'any' },
+          action: 'mark_review',
+          actionValue: '',
+          runCount: 0,
+          lastRunAt: null,
+          createdAt: new Date().toISOString(),
+        },
+      ],
+      tasks: [overdueTask],
+      projects: [],
+      habits: [],
+      events: [],
+      todayKey: today,
+    });
+
+    expect(result.logs).toHaveLength(1);
+    expect(result.updatedTasks[0].flaggedForReview).toBe(true);
+    expect(result.updatedTasks[0].status).toBe('review');
+    expect(result.updatedRules[0].runCount).toBe(1);
+  });
+
+  it('searches across tasks, projects, notes, events, habits, and goals', () => {
+    const results = globalSearch('lavender', {
+      tasks: [createTaskEntity({ title: 'Audit lavender palette' })],
+      projects: [createProjectEntity({ name: 'Lavender Design Kit' })],
+      notes: [createNoteEntity({ title: 'Color Spec', notebookId: 'nb1', content: 'Uses lavender tokens' })],
+      events: [],
+      habits: [],
+      goals: [],
+    });
+
+    expect(results.length).toBe(3);
+    expect(results.map((r) => r.entityType)).toContain('project');
+    expect(results.map((r) => r.entityType)).toContain('task');
+    expect(results.map((r) => r.entityType)).toContain('note');
+  });
+
+  it('persists, exports, imports, and backs up full workspace data in IndexedDB', async () => {
+    const testDb = `worksphere_test_${Date.now()}`;
+    await clearAllWorkspaceData(testDb);
+
+    const project = createProjectEntity({ id: 'p_persist', name: 'Persisted Project' });
+    const task = createTaskEntity({ id: 't_persist', title: 'Persisted Task', projectId: 'p_persist' });
+
+    await putItem('projects', project, testDb);
+    await putItem('tasks', task, testDb);
+
+    const loaded = await loadFullState(testDb);
+    expect(loaded.projects).toHaveLength(1);
+    expect(loaded.tasks).toHaveLength(1);
+    expect(loaded.tasks[0].title).toBe('Persisted Task');
+
+    const snapshot = await createBackupSnapshot('Pre-migration', testDb);
+    expect(snapshot.itemCount).toBe(2);
+
+    const exported = await exportWorkspacePayload(testDb);
+    expect(exported.tasks[0].id).toBe('t_persist');
+
+    await clearAllWorkspaceData(testDb);
+    const cleared = await loadFullState(testDb);
+    expect(cleared.tasks).toHaveLength(0);
+
+    await importWorkspacePayload(exported, testDb);
+    const restored = await loadFullState(testDb);
+    expect(restored.tasks).toHaveLength(1);
+    expect(restored.projects[0].name).toBe('Persisted Project');
+  });
+
+  it('computes real productivity analytics accurately from stored data', () => {
+    const project = createProjectEntity({ id: 'p_an', name: 'Analytics Proj' });
+    const tasks = [
+      createTaskEntity({ title: 'Done 1', projectId: 'p_an', status: 'done', completedAt: `${today}T10:00:00.000Z` }),
+      createTaskEntity({ title: 'Overdue 1', projectId: 'p_an', status: 'todo', dueDate: addDays(today, -1) }),
+    ];
+    const report = computeFullAnalytics({
+      tasks,
+      projects: [project],
+      habits: [createHabitEntity({ name: 'Walk', completions: { [today]: true } })],
+      goals: [],
+      timeEntries: [
+        {
+          id: 'te1',
+          taskId: null,
+          projectId: 'p_an',
+          description: 'Build',
+          startTime: `${today}T09:00:00.000Z`,
+          endTime: `${today}T10:00:00.000Z`,
+          durationSeconds: 3600,
+          manual: false,
+          tags: [],
+          createdAt: `${today}T10:00:00.000Z`,
+        },
+      ],
+      focusSessions: [
+        {
+          id: 'fs1',
+          mode: 'pomodoro',
+          focusMinutes: 25,
+          breakMinutes: 5,
+          taskId: null,
+          projectId: 'p_an',
+          distractions: [],
+          completed: true,
+          startedAt: `${today}T09:00:00.000Z`,
+          completedAt: `${today}T09:25:00.000Z`,
+        },
+      ],
+      todayKey: today,
+    });
+
+    expect(report.tasksTotal).toBe(2);
+    expect(report.tasksCompleted).toBe(1);
+    expect(report.tasksOverdue).toBe(1);
+    expect(report.completionRatePercent).toBe(50);
+    expect(report.todayFocusMinutes).toBe(25);
+    expect(report.totalTrackedMinutes).toBe(60);
+    expect(report.projectTimeDistribution[0].projectName).toBe('Analytics Proj');
+  });
+
+  it('validates registration, hashes passwords with PBKDF2, and verifies local credentials', async () => {
+    expect(
+      validateRegistrationInput({ name: 'A', email: 'maya@example.com', password: 'password123' }).valid
+    ).toBe(false);
+    expect(
+      validateRegistrationInput({ name: 'Maya Lin', email: 'bad-email', password: 'password123' }).valid
+    ).toBe(false);
+    expect(
+      validateRegistrationInput({ name: 'Maya Lin', email: 'maya@example.com', password: 'short' }).valid
+    ).toBe(false);
+
+    const created = await createLocalAuthRecord(
+      { name: 'Maya Lin', email: 'Maya@Example.com', password: 'strong-passphrase-2026' },
+      []
+    );
+    expect(created.error).toBeUndefined();
+    expect(created.record).toBeDefined();
+    expect(created.record!.email).toBe('maya@example.com');
+    expect(created.record!.passwordHashHex).not.toContain('strong-passphrase-2026');
+    expect(created.record!.saltHex.length).toBe(32);
+
+    const duplicate = await createLocalAuthRecord(
+      { name: 'Maya Clone', email: 'maya@example.com', password: 'another-strong-password' },
+      [created.record!]
+    );
+    expect(duplicate.record).toBeUndefined();
+    expect(duplicate.error).toBeTruthy();
+
+    const wrongPass = await verifyLocalCredentials(
+      'maya@example.com',
+      'wrong-password-123',
+      [created.record!]
+    );
+    expect(wrongPass.user).toBeUndefined();
+    expect(wrongPass.error).toBeTruthy();
+
+    const validLogin = await verifyLocalCredentials(
+      'MAYA@EXAMPLE.COM',
+      'strong-passphrase-2026',
+      [created.record!]
+    );
+    expect(validLogin.error).toBeUndefined();
+    expect(validLogin.user?.email).toBe('maya@example.com');
+    expect(validLogin.user?.name).toBe('Maya Lin');
+  });
+
+  it('persists creative posts and local auth accounts in IndexedDB v2', async () => {
+    const testDb = `worksphere_v2_test_${Date.now()}`;
+    await clearAllWorkspaceData(testDb);
+
+    const seedPosts = createInitialCreativePosts();
+    expect(seedPosts.length).toBeGreaterThanOrEqual(6);
+
+    const authResult = await createLocalAuthRecord(
+      { name: 'Devon Ortiz', email: 'devon@studio.local', password: 'studio-pass-2026' },
+      []
+    );
+    expect(authResult.record).toBeDefined();
+
+    await putItem('authUsers', authResult.record!, testDb);
+    await putItem('creativePosts', seedPosts[0], testDb);
+
+    const loaded = await loadFullState(testDb);
+    expect(loaded.authUsers).toHaveLength(1);
+    expect(loaded.authUsers[0].email).toBe('devon@studio.local');
+    expect(loaded.creativePosts).toHaveLength(1);
+    expect(loaded.creativePosts[0].id).toBe(seedPosts[0].id);
+  });
+});
