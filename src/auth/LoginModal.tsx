@@ -103,3 +103,102 @@ export function LoginModal() {
                   : 'text-[var(--ws-text-secondary)] hover:text-[var(--ws-text)]'
               }`}
             >
+              <LogIn className="h-3.5 w-3.5" />
+              <span>Sign In</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode('signup');
+                setError(null);
+              }}
+              className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition-colors ${
+                mode === 'signup'
+                  ? 'bg-[var(--ws-surface)] text-[#EC4899] shadow-sm'
+                  : 'text-[var(--ws-text-secondary)] hover:text-[var(--ws-text)]'
+              }`}
+            >
+              <UserPlus className="h-3.5 w-3.5" />
+              <span>Create Account</span>
+            </button>
+          </div>
+
+          {error && (
+            <div
+              role="alert"
+              className="mb-4 rounded-xl border border-[#F43F5E]/40 bg-[#FCE7F3] px-3.5 py-2.5 text-xs font-medium text-[#BE123C]"
+            >
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {mode === 'signup' && (
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-[var(--ws-text)]">
+                  Full Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Alex Rivera"
+                  autoComplete="name"
+                  className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3.5 py-2.5 text-sm text-[var(--ws-text)] focus:border-[#7C3AED] focus:outline-none"
+                />
+              </div>
+            )}
+
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-[var(--ws-text)]">
+                Email Address
+              </label>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@studio.com"
+                autoComplete="email"
+                className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3.5 py-2.5 text-sm text-[var(--ws-text)] focus:border-[#7C3AED] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-[var(--ws-text)]">
+                Password
+              </label>
+              <input
+                type="password"
+                required
+                minLength={mode === 'signup' ? 8 : 1}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={mode === 'signup' ? 'At least 8 characters' : 'Enter your password'}
+                autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3.5 py-2.5 text-sm text-[var(--ws-text)] focus:border-[#7C3AED] focus:outline-none"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full rounded-xl ws-gradient-accent py-2.5 text-sm font-semibold text-white shadow-md transition-opacity hover:opacity-95 disabled:opacity-60"
+            >
+              {submitting
+                ? 'Verifying...'
+                : mode === 'signin'
+                  ? 'Sign In & Enter'
+                  : 'Create Account & Enter'}
+            </button>
+          </form>
+
+          <p className="mt-4 text-center text-xs text-[var(--ws-text-secondary)]">
+            Your credentials are salted and hashed locally inside your browser&apos;s IndexedDB.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
