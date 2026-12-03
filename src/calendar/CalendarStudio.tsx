@@ -519,3 +519,168 @@ export function CalendarStudio() {
               >
                 <p className="truncate text-xs font-semibold text-[var(--ws-text)]">{task.title}</p>
                 <div className="mt-1.5 flex items-center justify-between text-[11px] text-[var(--ws-text-secondary)]">
+                  <span className="capitalize">{task.priority}</span>
+                  <button
+                    type="button"
+                    onClick={() => scheduleTaskOnDate(task.id, toDateKey(anchorDate), 11)}
+                    className="font-semibold text-[#6D4CC3] hover:underline"
+                  >
+                    Schedule
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </aside>
+      </div>
+
+      {/* Create / Edit Event Modal */}
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title={editingEvent ? 'Edit Event' : 'Schedule Event'}
+      >
+        <form onSubmit={handleSaveEvent} className="space-y-4">
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold">Event Title</label>
+            <input
+              type="text"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g., Deep Work Architecture Session"
+              className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3.5 py-2.5 text-sm"
+            />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold">Notes</label>
+            <textarea
+              rows={2}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3.5 py-2 text-sm"
+            />
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold">Date</label>
+              <input
+                type="date"
+                value={dateStr}
+                onChange={(e) => setDateStr(e.target.value)}
+                className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold">Start</label>
+              <input
+                type="time"
+                value={startTime}
+                onChange={(e) => setStartTime(e.target.value)}
+                className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold">End</label>
+              <input
+                type="time"
+                value={endTime}
+                onChange={(e) => setEndTime(e.target.value)}
+                className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2 text-sm"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold">Category</label>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value as CalendarCategory)}
+                className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2 text-sm"
+              >
+                <option value="work">Work</option>
+                <option value="focus">Deep Focus</option>
+                <option value="meeting">Meeting</option>
+                <option value="personal">Personal</option>
+                <option value="deadline">Deadline</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold">Recurrence</label>
+              <select
+                value={recurrence}
+                onChange={(e) => setRecurrence(e.target.value as Recurrence)}
+                className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2 text-sm"
+              >
+                <option value="none">Does not repeat</option>
+                <option value="daily">Daily</option>
+                <option value="weekly">Weekly</option>
+                <option value="monthly">Monthly</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold">Reminder (min)</label>
+              <input
+                type="number"
+                min={0}
+                max={120}
+                value={reminderMinutes}
+                onChange={(e) => setReminderMinutes(Number(e.target.value))}
+                className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2 font-mono text-sm"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold">Linked Project</label>
+            <select
+              value={projectId}
+              onChange={(e) => setProjectId(e.target.value)}
+              className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2 text-sm"
+            >
+              <option value="">None</option>
+              {projects
+                .filter((p) => !p.archived)
+                .map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+            </select>
+          </div>
+          <div className="flex items-center justify-between border-t border-[var(--ws-border)] pt-4">
+            {editingEvent ? (
+              <button
+                type="button"
+                onClick={async () => {
+                  await deleteEvent(editingEvent.id);
+                  setModalOpen(false);
+                }}
+                className="flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-[var(--ws-error-text)] hover:bg-[#FCE7F3]"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Delete Event</span>
+              </button>
+            ) : (
+              <span />
+            )}
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="rounded-xl border border-[var(--ws-border)] px-4 py-2 text-xs font-semibold text-[var(--ws-text-secondary)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="rounded-xl bg-[#6D4CC3] px-5 py-2 text-xs font-semibold text-white hover:bg-[#5B3BB0]"
+              >
+                {editingEvent ? 'Save Changes' : 'Schedule Event'}
+              </button>
+            </div>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
