@@ -352,3 +352,170 @@ export function CalendarStudio() {
                 const dayEvents = expandedEvents.filter((e) => toDateKey(new Date(e.start)) === dayKey);
                 const isToday = dayKey === todayKey;
                 return (
+                  <div
+                    key={dayKey}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => handleDropOnDay(e, dayKey)}
+                    className={`min-h-[380px] rounded-2xl border p-3 transition-colors ${
+                      isToday
+                        ? 'border-[#6D4CC3] bg-[var(--ws-soft-lavender)]/35'
+                        : 'border-[var(--ws-border)] bg-[var(--ws-surface)]'
+                    }`}
+                  >
+                    <div className="mb-3 flex items-center justify-between border-b border-[var(--ws-border)] pb-2">
+                      <div>
+                        <p className="text-[11px] font-medium text-[var(--ws-text-secondary)]">
+                          {d.toLocaleDateString('en-US', { weekday: 'short' })}
+                        </p>
+                        <p className={`font-mono text-sm font-bold ${isToday ? 'text-[#6D4CC3]' : 'text-[var(--ws-text)]'}`}>
+                          {d.getDate()}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => openNewEventModal(dayKey)}
+                        aria-label={`Add event on ${dayKey}`}
+                        className="rounded-md p-1 text-[var(--ws-text-secondary)] hover:bg-[var(--ws-surface-soft)] hover:text-[#6D4CC3]"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <div className="space-y-2">
+                      {dayEvents.map((evt) => (
+                        <button
+                          key={evt.instanceId}
+                          type="button"
+                          draggable
+                          onDragStart={(e) => e.dataTransfer.setData('text/plain', `event:${evt.id}`)}
+                          onClick={() => openEditEventModal(evt)}
+                          className="block w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-surface-soft)] p-2.5 text-left transition-colors hover:border-[#6D4CC3]"
+                        >
+                          <p className="truncate text-xs font-semibold text-[var(--ws-text)]">{evt.title}</p>
+                          <p className="mt-0.5 font-mono text-[10px] tabular-nums text-[var(--ws-text-secondary)]">
+                            {formatTimeFromIso(evt.start)} · {evt.category}
+                          </p>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* MONTH VIEW */}
+          {mode === 'month' && (
+            <div className="ws-card p-4">
+              <div className="mb-2 grid grid-cols-7 text-center text-xs font-semibold text-[var(--ws-text-secondary)]">
+                {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
+                  <div key={d} className="py-1.5">
+                    {d}
+                  </div>
+                ))}
+              </div>
+              <div className="grid grid-cols-7 gap-1.5">
+                {monthDayKeys.map((dayKey) => {
+                  const dayEvents = expandedEvents.filter((e) => toDateKey(new Date(e.start)) === dayKey);
+                  const d = new Date(`${dayKey}T12:00:00`);
+                  const isToday = dayKey === todayKey;
+                  const sameMonth = d.getMonth() === anchorDate.getMonth();
+                  return (
+                    <div
+                      key={dayKey}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => handleDropOnDay(e, dayKey)}
+                      className={`min-h-[96px] rounded-xl border p-2 ${
+                        isToday
+                          ? 'border-[#6D4CC3] bg-[var(--ws-soft-lavender)]/35'
+                          : 'border-[var(--ws-border)] bg-[var(--ws-surface)]'
+                      } ${!sameMonth ? 'opacity-50' : ''}`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className={`font-mono text-xs font-semibold ${isToday ? 'text-[#6D4CC3]' : 'text-[var(--ws-text-secondary)]'}`}>
+                          {d.getDate()}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => openNewEventModal(dayKey)}
+                          className="text-[var(--ws-text-secondary)] hover:text-[#6D4CC3]"
+                          aria-label={`Add event on ${dayKey}`}
+                        >
+                          <Plus className="h-3 w-3" />
+                        </button>
+                      </div>
+                      <div className="mt-1 space-y-1">
+                        {dayEvents.slice(0, 2).map((evt) => (
+                          <button
+                            key={evt.instanceId}
+                            type="button"
+                            draggable
+                            onDragStart={(e) => e.dataTransfer.setData('text/plain', `event:${evt.id}`)}
+                            onClick={() => openEditEventModal(evt)}
+                            className="block w-full truncate rounded-md bg-[var(--ws-soft-lavender)] px-1.5 py-0.5 text-left text-[10px] font-medium text-[#6D4CC3] dark:text-[#D1C1FF]"
+                          >
+                            {evt.title}
+                          </button>
+                        ))}
+                        {dayEvents.length > 2 && (
+                          <p className="text-[10px] text-[var(--ws-text-secondary)]">
+                            +{dayEvents.length - 2} more
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* AGENDA VIEW */}
+          {mode === 'agenda' && (
+            <div className="ws-card divide-y divide-[var(--ws-border)] p-5">
+              {expandedEvents.length === 0 ? (
+                <p className="py-8 text-center text-sm text-[var(--ws-text-secondary)]">
+                  No events scheduled in the next 14 days.
+                </p>
+              ) : (
+                expandedEvents.map((evt) => (
+                  <div
+                    key={evt.instanceId}
+                    onClick={() => openEditEventModal(evt)}
+                    className="flex cursor-pointer items-center justify-between gap-4 py-3 hover:text-[#6D4CC3]"
+                  >
+                    <div>
+                      <p className="text-sm font-semibold text-[var(--ws-text)]">{evt.title}</p>
+                      <p className="text-xs text-[var(--ws-text-secondary)]">
+                        {formatShortDate(evt.start.slice(0, 10))} · {formatTimeFromIso(evt.start)} –{' '}
+                        {formatTimeFromIso(evt.end)} · {evt.category}
+                        {evt.recurrence !== 'none' ? ` · Repeats ${evt.recurrence}` : ''}
+                      </p>
+                    </div>
+                    <span className="font-mono text-xs text-[var(--ws-text-secondary)]">
+                      Remind {evt.reminderMinutes}m
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Drag-to-Schedule Tasks Sidebar */}
+        <aside className="ws-card p-5 xl:col-span-3">
+          <h3 className="font-display text-sm font-bold text-[var(--ws-text)]">
+            Drag Tasks to Schedule
+          </h3>
+          <p className="mt-1 text-xs text-[var(--ws-text-secondary)]">
+            Drag any task onto a day column or click Schedule Today.
+          </p>
+          <div className="mt-4 space-y-2">
+            {openTasksForScheduling.map((task) => (
+              <div
+                key={task.id}
+                draggable
+                onDragStart={(e) => e.dataTransfer.setData('text/plain', `task:${task.id}`)}
+                className="cursor-grab rounded-xl border border-[var(--ws-border)] bg-[var(--ws-surface-soft)] p-3 active:cursor-grabbing"
+              >
+                <p className="truncate text-xs font-semibold text-[var(--ws-text)]">{task.title}</p>
+                <div className="mt-1.5 flex items-center justify-between text-[11px] text-[var(--ws-text-secondary)]">
