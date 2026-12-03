@@ -455,3 +455,242 @@ export function createSeedWorkspaceData() {
     { id: 'nb_journal', name: 'Reflections & Essays', color: '#8EBF9C', createdAt: makeIsoAt(-10, 11) },
   ];
 
+  const folders: NoteFolder[] = [
+    { id: 'fld_arch', notebookId: 'nb_systems', parentId: null, name: 'Playbooks', createdAt: makeIsoAt(-18, 9) },
+    { id: 'fld_design', notebookId: 'nb_projects', parentId: null, name: 'Design Specs', createdAt: makeIsoAt(-12, 10) },
+  ];
+
+  const notes: Note[] = [
+    {
+      id: 'nte_1',
+      title: 'Personal OS Principles',
+      content: `# Personal OS Principles\n\nA calm productivity system minimizes friction between **capture**, **prioritization**, and **deep execution**.\n\n## Core Pillars\n- Keep all commitments in one trusted local store.\n- Protect two hours every morning via [[Deep Work Protocol]].\n- Close each week with a deliberate review using [[Weekly Reset Checklist]].\n\n## Design Direction\nEvery view in [[WorkSphere Design Notes]] emphasizes clear typographic hierarchy and zero visual clutter.`,
+      notebookId: 'nb_systems',
+      folderId: 'fld_arch',
+      tags: ['systems', 'principles'],
+      favorite: true,
+      pinned: true,
+      versions: [
+        {
+          id: 'ver_1',
+          savedAt: makeIsoAt(-4, 14),
+          title: 'Personal OS Principles',
+          content: '# Personal OS Principles\n\nInitial draft capturing local-first workflow pillars.',
+        },
+      ],
+      createdAt: makeIsoAt(-14, 9),
+      updatedAt: makeIsoAt(-1, 11),
+    },
+    {
+      id: 'nte_2',
+      title: 'Deep Work Protocol',
+      content: `# Deep Work Protocol\n\nGuided by [[Personal OS Principles]], deep work sessions run in structured 50/10 or 25/5 Pomodoro intervals.\n\n## Pre-Session Ritual\n1. Select a single high-impact task.\n2. Open **Focus Studio** and log any stray thoughts in the distraction log.\n3. Silence notifications until the session completes.\n\n## Daily Target\nAim for **180 minutes** of logged deep focus per workday.`,
+      notebookId: 'nb_systems',
+      folderId: 'fld_arch',
+      tags: ['focus', 'ritual'],
+      favorite: true,
+      pinned: false,
+      versions: [],
+      createdAt: makeIsoAt(-10, 10),
+      updatedAt: makeIsoAt(-2, 9),
+    },
+    {
+      id: 'nte_3',
+      title: 'WorkSphere Design Notes',
+      content: `# WorkSphere Design Notes\n\n## Lavender Palette Tokens\n- Canvas: \`#F9F7FF\`\n- Surface: \`#FFFFFF\`\n- Primary Lavender: \`#A78BFA\`\n- Deep Violet: \`#6D4CC3\`\n- Pale Pink Accent: \`#FCE7F3\`\n\n## Reference\nConnects directly to [[Personal OS Principles]] for calm visual focus.`,
+      notebookId: 'nb_projects',
+      folderId: 'fld_design',
+      tags: ['design', 'tokens'],
+      favorite: false,
+      pinned: false,
+      versions: [],
+      createdAt: makeIsoAt(-8, 13),
+      updatedAt: makeIsoAt(-1, 16),
+    },
+    {
+      id: 'nte_4',
+      title: 'Weekly Reset Checklist',
+      content: `# Weekly Reset Checklist\n\n1. Celebrate completed milestones from the past 7 days.\n2. Reschedule or archive stale tasks.\n3. Inspect habit streaks and identify missed-day patterns.\n4. Revisit [[Personal OS Principles]] and pick 3 non-negotiable outcomes for next week.`,
+      notebookId: 'nb_journal',
+      folderId: null,
+      tags: ['review', 'weekly'],
+      favorite: false,
+      pinned: false,
+      versions: [],
+      createdAt: makeIsoAt(-6, 17),
+      updatedAt: makeIsoAt(-1, 17),
+    },
+  ];
+
+  const buildCompletions = (pattern: number[]): Record<string, boolean> => {
+    const map: Record<string, boolean> = {};
+    for (let i = 0; i < 28; i += 1) {
+      if (pattern.includes(i % 7) || i === 0) {
+        if (i !== 3 && i !== 11) {
+          map[addDays(today, -i)] = true;
+        }
+      }
+    }
+    return map;
+  };
+
+  const habits: Habit[] = [
+    {
+      id: 'hab_1',
+      name: 'Morning Deep Work (90m)',
+      description: 'Complete uninterrupted primary creative work before checking messages.',
+      category: 'Focus',
+      frequency: 'daily',
+      customDays: [1, 2, 3, 4, 5],
+      targetPerWeek: 6,
+      color: '#6D4CC3',
+      completions: buildCompletions([0, 1, 2, 4, 5, 6]),
+      archived: false,
+      createdAt: makeIsoAt(-30, 8),
+    },
+    {
+      id: 'hab_2',
+      name: 'Read 20 Pages',
+      description: 'Read non-fiction or craft books in the evening without screens.',
+      category: 'Learning',
+      frequency: 'daily',
+      customDays: [0, 1, 2, 3, 4, 5, 6],
+      targetPerWeek: 7,
+      color: '#A78BFA',
+      completions: buildCompletions([0, 1, 2, 3, 4, 5]),
+      archived: false,
+      createdAt: makeIsoAt(-28, 21),
+    },
+    {
+      id: 'hab_3',
+      name: '30m Mobility & Walk',
+      description: 'Outdoor walk and stretching to restore posture and mental clarity.',
+      category: 'Health',
+      frequency: 'daily',
+      customDays: [0, 1, 2, 3, 4, 5, 6],
+      targetPerWeek: 6,
+      color: '#8EBF9C',
+      completions: buildCompletions([0, 1, 3, 4, 5, 6]),
+      archived: false,
+      createdAt: makeIsoAt(-25, 7),
+    },
+    {
+      id: 'hab_4',
+      name: 'Evening Planning & Shutdown',
+      description: 'Write tomorrow top 3 priorities before closing the laptop.',
+      category: 'Planning',
+      frequency: 'custom',
+      customDays: [1, 2, 3, 4, 5],
+      targetPerWeek: 5,
+      color: '#D96B98',
+      completions: buildCompletions([0, 1, 2, 4, 5]),
+      archived: false,
+      createdAt: makeIsoAt(-20, 18),
+    },
+  ];
+
+  const goals: Goal[] = [
+    {
+      id: 'gol_1',
+      title: 'Ship WorkSphere v1 Design System',
+      description: 'Deliver a cohesive, WCAG-compliant lavender productivity kit with complete documentation.',
+      horizon: 'short_term',
+      status: 'active',
+      deadline: addDays(today, 20),
+      milestones: [
+        { id: 'gms_1', title: 'Lock typography & color palette', completed: true, dueDate: addDays(today, -4) },
+        { id: 'gms_2', title: 'Complete core views & interactive states', completed: true, dueDate: addDays(today, 2) },
+        { id: 'gms_3', title: 'Run full test suite & accessibility pass', completed: false, dueDate: addDays(today, 15) },
+      ],
+      linkedProjectIds: ['prj_atlas'],
+      linkedTaskIds: ['tsk_1', 'tsk_3', 'tsk_7', 'tsk_9'],
+      completionHistory: [
+        { date: addDays(today, -14), progress: 15 },
+        { date: addDays(today, -7), progress: 42 },
+        { date: today, progress: 64 },
+      ],
+      createdAt: makeIsoAt(-14, 9),
+      updatedAt: nowIso,
+    },
+    {
+      id: 'gol_2',
+      title: 'Launch Independent Consulting Practice',
+      description: 'Publish portfolio case studies, refine advisory retainers, and book Q1 engagements.',
+      horizon: 'long_term',
+      status: 'active',
+      deadline: addDays(today, 60),
+      milestones: [
+        { id: 'gms_4', title: 'Finalize pricing tiers', completed: true, dueDate: addDays(today, -2) },
+        { id: 'gms_5', title: 'Publish 3 technical case studies', completed: false, dueDate: addDays(today, 25) },
+        { id: 'gms_6', title: 'Sign 2 anchor Q1 clients', completed: false, dueDate: addDays(today, 55) },
+      ],
+      linkedProjectIds: ['prj_q4_launch'],
+      linkedTaskIds: ['tsk_2', 'tsk_4', 'tsk_8'],
+      completionHistory: [
+        { date: addDays(today, -10), progress: 10 },
+        { date: addDays(today, -3), progress: 28 },
+        { date: today, progress: 38 },
+      ],
+      createdAt: makeIsoAt(-10, 10),
+      updatedAt: nowIso,
+    },
+    {
+      id: 'gol_3',
+      title: 'Sustain 15 Hours/Week of Deep Focus',
+      description: 'Build repeatable focus rituals and track deep work across core creative projects.',
+      horizon: 'short_term',
+      status: 'active',
+      deadline: addDays(today, 30),
+      milestones: [
+        { id: 'gms_7', title: 'Establish daily morning block', completed: true, dueDate: addDays(today, -5) },
+        { id: 'gms_8', title: 'Complete 20 Pomodoro focus sessions', completed: false, dueDate: addDays(today, 18) },
+      ],
+      linkedProjectIds: ['prj_research'],
+      linkedTaskIds: ['tsk_10'],
+      completionHistory: [
+        { date: addDays(today, -7), progress: 35 },
+        { date: today, progress: 55 },
+      ],
+      createdAt: makeIsoAt(-8, 9),
+      updatedAt: nowIso,
+    },
+  ];
+
+  const timeEntries: TimeEntry[] = [
+    {
+      id: 'tim_1',
+      taskId: 'tsk_1',
+      projectId: 'prj_atlas',
+      description: 'Kanban board drag-and-drop & card polish',
+      startTime: makeIsoAt(0, 9, 0),
+      endTime: makeIsoAt(0, 10, 25),
+      durationSeconds: 5100,
+      manual: false,
+      tags: ['frontend'],
+      createdAt: makeIsoAt(0, 10, 25),
+    },
+    {
+      id: 'tim_2',
+      taskId: 'tsk_9',
+      projectId: 'prj_atlas',
+      description: 'IndexedDB backup & JSON export verification',
+      startTime: makeIsoAt(-1, 10, 0),
+      endTime: makeIsoAt(-1, 11, 30),
+      durationSeconds: 5400,
+      manual: false,
+      tags: ['persistence'],
+      createdAt: makeIsoAt(-1, 11, 30),
+    },
+    {
+      id: 'tim_3',
+      taskId: 'tsk_8',
+      projectId: 'prj_q4_launch',
+      description: 'Advisory package pricing matrix',
+      startTime: makeIsoAt(-2, 13, 0),
+      endTime: makeIsoAt(-2, 14, 45),
+      durationSeconds: 6300,
+      manual: false,
+      tags: ['strategy'],
+      createdAt: makeIsoAt(-2, 14, 45),
+    },
+    {
