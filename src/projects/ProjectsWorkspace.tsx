@@ -435,3 +435,212 @@ export function ProjectsWorkspace() {
                       type="text"
                       value={newMilestoneTitle}
                       onChange={(e) => setNewMilestoneTitle(e.target.value)}
+                      placeholder="Add milestone title..."
+                      className="flex-1 min-w-[200px] rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2 text-xs text-[var(--ws-text)]"
+                    />
+                    <input
+                      type="date"
+                      value={newMilestoneDate}
+                      onChange={(e) => setNewMilestoneDate(e.target.value)}
+                      className="rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2 font-mono text-xs text-[var(--ws-text)]"
+                    />
+                    <button
+                      type="submit"
+                      className="rounded-xl bg-[var(--ws-soft-lavender)] px-3.5 py-2 text-xs font-semibold text-[#6D4CC3] hover:bg-[#6D4CC3] hover:text-white"
+                    >
+                      Add Milestone
+                    </button>
+                  </form>
+                </div>
+
+                {/* Assigned Tasks */}
+                <div>
+                  <div className="mb-3 flex items-center justify-between">
+                    <h3 className="font-display text-sm font-bold text-[var(--ws-text)]">
+                      Project Tasks ({projectTasks.length})
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setTaskModalOpen(true)}
+                      className="flex items-center gap-1 text-xs font-semibold text-[#6D4CC3] hover:underline"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      <span>Add Project Task</span>
+                    </button>
+                  </div>
+                  {projectTasks.length === 0 ? (
+                    <p className="text-xs text-[var(--ws-text-secondary)]">
+                      No tasks assigned to this project yet.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-[var(--ws-border)] rounded-xl border border-[var(--ws-border)]">
+                      {projectTasks.map((task) => (
+                        <div key={task.id} className="flex items-center justify-between gap-3 px-4 py-2.5">
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <button
+                              type="button"
+                              onClick={() => toggleTaskStatus(task.id)}
+                              className="shrink-0 text-[var(--ws-text-secondary)] hover:text-[#6D4CC3]"
+                            >
+                              {task.status === 'done' ? (
+                                <CheckCircle2 className="h-4 w-4 text-[var(--ws-success-text)]" />
+                              ) : (
+                                <Circle className="h-4 w-4" />
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedTaskId(task.id);
+                                setActiveView('tasks');
+                              }}
+                              className={`truncate text-left text-sm font-medium hover:text-[#6D4CC3] ${
+                                task.status === 'done' ? 'line-through opacity-60' : ''
+                              }`}
+                            >
+                              {task.title}
+                            </button>
+                          </div>
+                          <span className="shrink-0 font-mono text-xs tabular-nums text-[var(--ws-text-secondary)]">
+                            {formatShortDate(task.dueDate)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Project Notes */}
+                <div>
+                  <label className="mb-1.5 block font-display text-sm font-bold text-[var(--ws-text)]">
+                    Project Notes & Dependencies
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={activeProject.notes}
+                    onChange={(e) => updateProject(activeProject.id, { notes: e.target.value })}
+                    placeholder="Capture scope decisions, risks, or links..."
+                    className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] p-3.5 text-sm text-[var(--ws-text)] focus:border-[#6D4CC3] focus:outline-none"
+                  />
+                </div>
+              </div>
+            ) : (
+              <EmptyState
+                title="Select or create a project"
+                description="Choose a project from the list to inspect its milestones, assigned tasks, and notes."
+                actionLabel="Create Project"
+                onAction={() => setCreateOpen(true)}
+              />
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Create Project Modal */}
+      <Modal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title="Create New Project"
+        subtitle="Organize milestones, tasks, and timeline schedules under one workspace."
+      >
+        <form onSubmit={handleCreateProject} className="space-y-4">
+          {formErrors.length > 0 && (
+            <div className="rounded-xl border border-[#E58C9C] bg-[#FCE7F3] px-4 py-2.5 text-xs text-[var(--ws-error-text)]">
+              {formErrors.join(' ')}
+            </div>
+          )}
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold">Project Name</label>
+            <input
+              type="text"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g., Q1 Product Redesign"
+              className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3.5 py-2.5 text-sm"
+            />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold">Description</label>
+            <textarea
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3.5 py-2.5 text-sm"
+            />
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold">Status</label>
+              <select
+                value={status}
+                onChange={(e) => setStatus(e.target.value as ProjectStatus)}
+                className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2.5 text-sm"
+              >
+                <option value="planning">Planning</option>
+                <option value="active">Active</option>
+                <option value="on_hold">On Hold</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold">Start Date</label>
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2.5 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold">End Date</label>
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2.5 text-sm"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="mb-2 block text-xs font-semibold">Lavender Palette Color</label>
+            <div className="flex flex-wrap gap-2">
+              {LAVENDER_PALETTE.map((swatch) => (
+                <button
+                  key={swatch.hex}
+                  type="button"
+                  onClick={() => setColor(swatch.hex)}
+                  className={`h-7 w-7 rounded-full ${
+                    color === swatch.hex ? 'ring-2 ring-[#29243A] ring-offset-2' : ''
+                  }`}
+                  style={{ backgroundColor: swatch.hex }}
+                  title={swatch.name}
+                />
+              ))}
+            </div>
+          </div>
+          <div className="flex justify-end gap-3 border-t border-[var(--ws-border)] pt-4">
+            <button
+              type="button"
+              onClick={() => setCreateOpen(false)}
+              className="rounded-xl border border-[var(--ws-border)] px-4 py-2 text-xs font-semibold text-[var(--ws-text-secondary)]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="rounded-xl bg-[#6D4CC3] px-5 py-2 text-xs font-semibold text-white hover:bg-[#5B3BB0]"
+            >
+              Create Project
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <TaskFormModal
+        open={taskModalOpen}
+        onClose={() => setTaskModalOpen(false)}
+        defaultProjectId={activeProject?.id ?? null}
+      />
+    </div>
+  );
+}
