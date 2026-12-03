@@ -183,3 +183,174 @@ export function GoalsWorkspace() {
                               tasks,
                               projects
                             ).percent;
+                            await updateGoal(goal.id, {
+                              milestones: updatedMilestones,
+                              completionHistory: [
+                                ...goal.completionHistory.filter((pt) => pt.date !== toDateKey()),
+                                { date: toDateKey(), progress: nextProgress },
+                              ],
+                            });
+                          }}
+                          className="flex w-full items-center gap-2.5 text-left text-xs hover:text-[#6D4CC3]"
+                        >
+                          {ms.completed ? (
+                            <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--ws-success-text)]" />
+                          ) : (
+                            <Circle className="h-4 w-4 shrink-0 text-[var(--ws-text-secondary)]" />
+                          )}
+                          <span className={ms.completed ? 'line-through opacity-60' : ''}>
+                            {ms.title}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (!newMsVal.trim()) return;
+                        await updateGoal(goal.id, {
+                          milestones: [
+                            ...goal.milestones,
+                            {
+                              id: generateId('gms'),
+                              title: newMsVal.trim(),
+                              completed: false,
+                              dueDate: null,
+                            },
+                          ],
+                        });
+                        setMilestoneInputs((prev) => ({ ...prev, [goal.id]: '' }));
+                      }}
+                      className="mt-3 flex gap-2"
+                    >
+                      <input
+                        type="text"
+                        value={newMsVal}
+                        onChange={(e) =>
+                          setMilestoneInputs((prev) => ({ ...prev, [goal.id]: e.target.value }))
+                        }
+                        placeholder="Add milestone..."
+                        className="flex-1 rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-1.5 text-xs"
+                      />
+                      <button
+                        type="submit"
+                        className="rounded-xl bg-[var(--ws-soft-lavender)] px-3 py-1.5 text-xs font-semibold text-[#6D4CC3]"
+                      >
+                        Add
+                      </button>
+                    </form>
+                  </div>
+                </div>
+
+                {/* Linked Projects & Progress Sparkline */}
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--ws-border)] pt-3 text-xs text-[var(--ws-text-secondary)]">
+                  <span>
+                    Projects:{' '}
+                    {linkedProjects.length > 0
+                      ? linkedProjects.map((p) => p.name).join(', ')
+                      : 'None linked'}
+                  </span>
+                  <span className="font-mono tabular-nums">
+                    {goal.completionHistory.length} checkpoints logged
+                  </span>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Create Goal">
+        <form onSubmit={handleCreateGoal} className="space-y-4">
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold">Goal Title</label>
+            <input
+              type="text"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g., Complete Architecture Certification"
+              className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3.5 py-2.5 text-sm"
+            />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold">Description</label>
+            <textarea
+              rows={2}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3.5 py-2.5 text-sm"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold">Horizon</label>
+              <select
+                value={horizon}
+                onChange={(e) => setHorizon(e.target.value as GoalHorizon)}
+                className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2 text-sm"
+              >
+                <option value="short_term">Short-Term</option>
+                <option value="long_term">Long-Term</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold">Target Deadline</label>
+              <input
+                type="date"
+                value={deadline}
+                onChange={(e) => setDeadline(e.target.value)}
+                className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2 text-sm"
+              />
+            </div>
+          </div>
+
+          {projects.filter((p) => !p.archived).length > 0 && (
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold">Link Projects</label>
+              <div className="space-y-1.5 rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] p-3">
+                {projects
+                  .filter((p) => !p.archived)
+                  .map((p) => {
+                    const checked = linkedProjectIds.includes(p.id);
+                    return (
+                      <label key={p.id} className="flex cursor-pointer items-center gap-2 text-xs">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setLinkedProjectIds((prev) =>
+                              checked ? prev.filter((id) => id !== p.id) : [...prev, p.id]
+                            )
+                          }
+                          className="accent-[#6D4CC3]"
+                        />
+                        <span>{p.name}</span>
+                      </label>
+                    );
+                  })}
+              </div>
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2 border-t border-[var(--ws-border)] pt-4">
+            <button
+              type="button"
+              onClick={() => setModalOpen(false)}
+              className="rounded-xl border border-[var(--ws-border)] px-4 py-2 text-xs font-semibold"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="rounded-xl bg-[#6D4CC3] px-5 py-2 text-xs font-semibold text-white"
+            >
+              Create Goal
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
