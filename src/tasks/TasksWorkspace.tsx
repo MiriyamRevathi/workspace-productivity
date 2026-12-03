@@ -211,3 +211,195 @@ export function TasksWorkspace() {
         />
       ) : null}
 
+      {/* KANBAN BOARD VIEW */}
+      {viewMode === 'kanban' && (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-5">
+          {TASK_STATUS_COLUMNS.map((col) => {
+            const colTasks = filteredTasks.filter((t) => t.status === col.id);
+            const isOver = dragOverCol === col.id;
+            return (
+              <div
+                key={col.id}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragOverCol(col.id);
+                }}
+                onDragLeave={() => setDragOverCol(null)}
+                onDrop={async (e) => {
+                  e.preventDefault();
+                  setDragOverCol(null);
+                  const id = e.dataTransfer.getData('text/plain') || draggedTaskId;
+                  if (id) {
+                    await updateTask(id, { status: col.id });
+                  }
+                  setDraggedTaskId(null);
+                }}
+                className={`flex min-h-[420px] flex-col rounded-2xl border p-3.5 transition-colors ${
+                  isOver
+                    ? 'border-[#6D4CC3] bg-[var(--ws-soft-lavender)]/60'
+                    : 'border-[var(--ws-border)] bg-[var(--ws-surface-soft)]/70'
+                }`}
+              >
+                <div className="mb-3 flex items-center justify-between px-1">
+                  <div className="flex items-center gap-2">
+                    <h3 className="font-display text-xs font-bold text-[var(--ws-text)]">
+                      {col.label}
+                    </h3>
+                    <span className="font-mono text-xs tabular-nums text-[var(--ws-text-secondary)]">
+                      {colTasks.length}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openCreateModal(col.id)}
+                    aria-label={`Add task to ${col.label}`}
+                    className="rounded-lg p-1 text-[var(--ws-text-secondary)] hover:bg-[var(--ws-surface)] hover:text-[#6D4CC3]"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                <div className="flex-1 space-y-2.5">
+                  {colTasks.map((task) => {
+                    const project = task.projectId ? projectMap.get(task.projectId) : null;
+                    const sub = getSubtaskCompletion(task);
+                    const blockers = getUnresolvedDependencies(task, tasks);
+                    const overdue = isTaskOverdue(task, todayKey);
+                    const selected = selectedTaskId === task.id;
+                    return (
+                      <div
+                        key={task.id}
+                        draggable
+                        onDragStart={(e) => {
+                          setDraggedTaskId(task.id);
+                          e.dataTransfer.setData('text/plain', task.id);
+                        }}
+                        onClick={() => setSelectedTaskId(task.id)}
+                        className={`cursor-pointer rounded-xl border bg-[var(--ws-surface)] p-3.5 transition-all ${
+                          selected
+                            ? 'border-[#6D4CC3] ring-2 ring-[#A78BFA]/30'
+                            : 'border-[var(--ws-border)] hover:border-[#A78BFA]'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <p
+                            className={`text-sm font-semibold leading-snug text-[var(--ws-text)] ${
+                              task.status === 'done' ? 'line-through opacity-65' : ''
+                            }`}
+                          >
+                            {task.title}
+                          </p>
+                        </div>
+
+                        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-[var(--ws-text-secondary)]">
+                          <span className={`capitalize ${priorityTextColor(task.priority)}`}>
+                            {task.priority}
+                          </span>
+                          {project && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className="truncate max-w-[120px]">{project.name}</span>
+                            </>
+                          )}
+                          {task.dueDate && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span className={overdue ? 'font-medium text-[var(--ws-error-text)]' : 'tabular-nums'}>
+                                {formatShortDate(task.dueDate)}
+                              </span>
+                            </>
+                          )}
+                        </div>
+
+                        {(sub.total > 0 || blockers.length > 0 || task.flaggedForReview) && (
+                          <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-[var(--ws-text-secondary)]">
+                            {sub.total > 0 && (
+                              <span className="font-mono tabular-nums">
+                                {sub.done}/{sub.total} subtasks
+                              </span>
+                            )}
+                            {blockers.length > 0 && (
+                              <span className="text-[var(--ws-warning-text)]">
+                                Blocked ({blockers.length})
+                              </span>
+                            )}
+                            {task.flaggedForReview && (
+                              <span className="text-[var(--ws-error-text)]">Needs review</span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* LIST VIEW */}
+      {viewMode === 'list' && filteredTasks.length > 0 && (
+        <div className="ws-card overflow-x-auto">
+          <table className="w-full min-w-[780px] border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-[var(--ws-border)] text-xs font-semibold text-[var(--ws-text-secondary)]">
+                <th className="px-5 py-3.5">Task</th>
+                <th className="px-4 py-3.5">Project</th>
+                <th className="px-4 py-3.5">Status</th>
+                <th className="px-4 py-3.5">Priority</th>
+                <th className="px-4 py-3.5">Due Date</th>
+                <th className="px-4 py-3.5 text-right">Est / Actual</th>
+                <th className="px-4 py-3.5 text-right">Timer</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--ws-border)]">
+              {filteredTasks.map((task) => {
+                const project = task.projectId ? projectMap.get(task.projectId) : null;
+                const overdue = isTaskOverdue(task, todayKey);
+                return (
+                  <tr
+                    key={task.id}
+                    onClick={() => setSelectedTaskId(task.id)}
+                    className={`cursor-pointer transition-colors ${
+                      selectedTaskId === task.id
+                        ? 'bg-[var(--ws-soft-lavender)]/60'
+                        : 'hover:bg-[var(--ws-surface-soft)]/70'
+                    }`}
+                  >
+                    <td className="px-5 py-3">
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleTaskStatus(task.id);
+                          }}
+                          aria-label={`Toggle completion for ${task.title}`}
+                          className="shrink-0 text-[var(--ws-text-secondary)] hover:text-[#6D4CC3]"
+                        >
+                          {task.status === 'done' ? (
+                            <CheckCircle2 className="h-4.5 w-4.5 text-[var(--ws-success-text)]" />
+                          ) : (
+                            <Circle className="h-4.5 w-4.5" />
+                          )}
+                        </button>
+                        <div className="min-w-0">
+                          <p
+                            className={`truncate font-medium text-[var(--ws-text)] ${
+                              task.status === 'done' ? 'line-through opacity-60' : ''
+                            }`}
+                          >
+                            {task.title}
+                          </p>
+                          {task.tags.length > 0 && (
+                            <p className="text-xs text-[var(--ws-text-secondary)]">
+                              {task.tags.map((t) => `#${t}`).join(' · ')}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-xs text-[var(--ws-text-secondary)]">
+                      {project?.name ?? '—'}
+                    </td>
