@@ -117,3 +117,113 @@ export function evaluateAutomationRules(input: AutomationEvaluationInput): Autom
             mutated = true;
           }
         }
+      } else if (rule.action === 'create_reminder_event') {
+        const reminderTitle = `Reminder: ${task.title}`;
+        const alreadyExists =
+          input.events.some((e) => e.title === reminderTitle && e.start.startsWith(todayKey)) ||
+          createdEvents.some((e) => e.title === reminderTitle && e.start.startsWith(todayKey));
+        if (!alreadyExists) {
+          const start = new Date(`${todayKey}T09:00:00`);
+          const end = new Date(`${todayKey}T09:30:00`);
+          createdEvents.push(
+            createEventEntity({
+              title: reminderTitle,
+              description: reason,
+              start: start.toISOString(),
+              end: end.toISOString(),
+              category: 'deadline',
+              taskId: task.id,
+              projectId: task.projectId,
+            })
+          );
+          mutated = true;
+        }
+      }
+
+      if (mutated) {
+        triggeredCount += 1;
+        logs.push({
+          id: generateId('alog'),
+          ruleId: rule.id,
+          ruleName: rule.name,
+          targetId: task.id,
+          targetLabel: task.title,
+          message: reason,
+          timestamp: nowIso,
+        });
+      }
+    };
+
+    if (rule.trigger === 'task_overdue') {
+      for (const task of taskMap.values()) {
+        if (matchesTaskCondition(task) && isTaskOverdue(task, todayKey)) {
+          applyTaskAction(task, `Overdue task (${task.dueDate}) processed by "${rule.name}".`);
+        }
+      }
+    } else if (rule.trigger === 'deadline_approaching') {
+      const threshold = rule.condition.daysBefore ?? 2;
+      for (const task of taskMap.values()) {
+        if (matchesTaskCondition(task) && task.status !== 'done' && task.dueDate) {
+          const daysLeft = diffDays(todayKey, task.dueDate);
+          if (daysLeft >= 0 && daysLeft <= threshold) {
+            applyTaskAction(task, `Deadline within ${daysLeft} day(s) highlighted by "${rule.name}".`);
+          }
+        }
+      }
+    } else if (rule.trigger === 'task_completed') {
+      for (const task of taskMap.values()) {
+        if (matchesTaskCondition(task) && task.status === 'done') {
+          applyTaskAction(task, `Completed task synchronized project progress via "${rule.name}".`);
+        }
+      }
+    } else if (rule.trigger === 'habit_missed') {
+      for (const habit of input.habits) {
+        if (habit.archived) continue;
+        if (!habit.completions[yesterdayKey]) {
+          const title = `Habit Reminder: ${habit.name}`;
+          const alreadyExists =
+            input.events.some((e) => e.title === title && e.start.startsWith(todayKey)) ||
+            createdEvents.some((e) => e.title === title && e.start.startsWith(todayKey));
+
+          if (!alreadyExists && rule.action === 'create_reminder_event') {
+            const start = new Date(`${todayKey}T08:30:00`);
+            const end = new Date(`${todayKey}T09:00:00`);
+            createdEvents.push(
+              createEventEntity({
+                title,
+                description: `Missed "${habit.name}" on ${yesterdayKey}. Scheduled gentle check-in.`,
+                start: start.toISOString(),
+                end: end.toISOString(),
+                category: 'personal',
+              })
+            );
+            triggeredCount += 1;
+            logs.push({
+              id: generateId('alog'),
+              ruleId: rule.id,
+              ruleName: rule.name,
+              targetId: habit.id,
+              targetLabel: habit.name,
+              message: `Created check-in reminder after missed day (${yesterdayKey}).`,
+              timestamp: nowIso,
+            });
+          }
+        }
+      }
+    }
+
+    updatedRules.push(
+      triggeredCount > 0
+        ? { ...rule, runCount: rule.runCount + triggeredCount, lastRunAt: nowIso }
+        : rule
+    );
+  }
+
+  return {
+    updatedTasks: Array.from(taskMap.values()),
+    updatedProjects: Array.from(projectMap.values()),
+    createdEvents,
+    updatedRules,
+    logs,
+  };
+}
