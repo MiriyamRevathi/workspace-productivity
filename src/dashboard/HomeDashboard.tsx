@@ -413,3 +413,207 @@ export function HomeDashboard({ onQuickCreateTask }: HomeDashboardProps) {
                         <span className="font-mono text-[11px] tabular-nums text-[var(--ws-text-secondary)]">
                           {day.trackedMinutes > 0 ? `${day.trackedMinutes}m` : '—'}
                         </span>
+                        <div className="flex h-24 w-full items-end justify-center rounded-lg bg-[var(--ws-surface-soft)] p-1">
+                          <div
+                            className="w-full rounded-md transition-all"
+                            style={{
+                              height: `${heightPct}%`,
+                              background:
+                                day.dateKey === todayKey
+                                  ? 'linear-gradient(180deg, #6D4CC3 0%, #A78BFA 100%)'
+                                  : '#A78BFA',
+                            }}
+                          />
+                        </div>
+                        <span className="text-xs font-medium text-[var(--ws-text-secondary)]">
+                          {day.label}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })()}
+          </section>
+        </div>
+
+        {/* Right 5 Columns: Calendar Preview, Daily Habits, Goals, Upcoming & Recent Activity */}
+        <div className="space-y-6 xl:col-span-5">
+          {/* Calendar Preview */}
+          <section className="ws-card p-6">
+            <div className="mb-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Calendar className="h-4 w-4 text-[#6D4CC3]" />
+                <h3 className="font-display text-base font-bold text-[var(--ws-text)]">
+                  Upcoming Schedule
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveView('calendar')}
+                className="text-xs font-semibold text-[#6D4CC3] hover:underline"
+              >
+                Calendar
+              </button>
+            </div>
+
+            {upcomingEvents.length === 0 ? (
+              <p className="py-4 text-sm text-[var(--ws-text-secondary)]">
+                No upcoming events scheduled in the next 4 days.
+              </p>
+            ) : (
+              <div className="divide-y divide-[var(--ws-border)]">
+                {upcomingEvents.map((evt) => (
+                  <div key={evt.instanceId} className="flex items-center justify-between gap-3 py-2.5">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-[var(--ws-text)]">{evt.title}</p>
+                      <p className="text-xs text-[var(--ws-text-secondary)]">
+                        {formatShortDate(evt.start.slice(0, 10))} · {formatTimeFromIso(evt.start)} –{' '}
+                        {formatTimeFromIso(evt.end)}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-xs font-medium capitalize text-[var(--ws-text-secondary)]">
+                      {evt.category}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Daily Habit Check-in */}
+          <section className="ws-card p-6">
+            <div className="mb-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Flame className="h-4 w-4 text-[#6D4CC3]" />
+                <h3 className="font-display text-base font-bold text-[var(--ws-text)]">
+                  Today&apos;s Habits
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveView('habits')}
+                className="text-xs font-semibold text-[#6D4CC3] hover:underline"
+              >
+                Heatmap
+              </button>
+            </div>
+
+            <div className="space-y-2.5">
+              {activeHabits.slice(0, 5).map((habit) => {
+                const done = Boolean(habit.completions[todayKey]);
+                const stats = computeHabitStats(habit, todayKey);
+                return (
+                  <button
+                    key={habit.id}
+                    type="button"
+                    onClick={() => toggleHabitCompletion(habit.id, todayKey)}
+                    className={`flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-left transition-colors ${
+                      done
+                        ? 'border-[#8EBF9C]/60 bg-[#8EBF9C]/10'
+                        : 'border-[var(--ws-border)] hover:border-[#A78BFA]'
+                    }`}
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      {done ? (
+                        <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--ws-success-text)]" />
+                      ) : (
+                        <Circle className="h-4 w-4 shrink-0 text-[var(--ws-text-secondary)]" />
+                      )}
+                      <span className={`truncate text-sm font-medium ${done ? 'line-through opacity-75' : ''}`}>
+                        {habit.name}
+                      </span>
+                    </div>
+                    <span className="font-mono text-xs tabular-nums text-[var(--ws-text-secondary)]">
+                      {stats.currentStreak}d
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Goal Progress */}
+          <section className="ws-card p-6">
+            <div className="mb-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Target className="h-4 w-4 text-[#6D4CC3]" />
+                <h3 className="font-display text-base font-bold text-[var(--ws-text)]">
+                  Goals Snapshot
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveView('goals')}
+                className="text-xs font-semibold text-[#6D4CC3] hover:underline"
+              >
+                Manage
+              </button>
+            </div>
+
+            <div className="space-y-3.5">
+              {goals.slice(0, 3).map((goal) => {
+                const prog = computeGoalProgress(goal, tasks, projects);
+                return (
+                  <div key={goal.id}>
+                    <div className="flex items-center justify-between gap-2 text-sm">
+                      <span className="truncate font-medium text-[var(--ws-text)]">{goal.title}</span>
+                      <span className="font-mono text-xs font-semibold tabular-nums text-[#6D4CC3] dark:text-[#C8B2FF]">
+                        {prog.percent}%
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--ws-surface-soft)]">
+                      <div
+                        className="h-full rounded-full bg-[#A78BFA]"
+                        style={{ width: `${prog.percent}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* Upcoming Tasks + Recent Activity */}
+          <section className="ws-card p-6">
+            <div className="mb-3 flex items-center gap-2">
+              <Clock className="h-4 w-4 text-[#6D4CC3]" />
+              <h3 className="font-display text-base font-bold text-[var(--ws-text)]">
+                Upcoming & Recent Activity
+              </h3>
+            </div>
+
+            {upcomingTasks.length > 0 && (
+              <div className="mb-4 border-b border-[var(--ws-border)] pb-3">
+                <p className="mb-2 text-xs font-semibold text-[var(--ws-text-secondary)]">
+                  Next Due Tasks
+                </p>
+                <div className="space-y-1.5">
+                  {upcomingTasks.slice(0, 3).map((t) => (
+                    <div key={t.id} className="flex items-center justify-between gap-2 text-xs">
+                      <span className="truncate text-[var(--ws-text)]">{t.title}</span>
+                      <span className="shrink-0 font-mono tabular-nums text-[var(--ws-text-secondary)]">
+                        {formatShortDate(t.dueDate)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-2.5">
+              {activities.slice(0, 5).map((act) => (
+                <div key={act.id} className="flex items-start justify-between gap-3 text-xs">
+                  <span className="text-[var(--ws-text)]">{act.summary}</span>
+                  <span className="shrink-0 font-mono tabular-nums text-[var(--ws-text-secondary)]">
+                    {formatTimeFromIso(act.timestamp)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}
