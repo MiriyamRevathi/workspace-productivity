@@ -184,3 +184,183 @@ export function SettingsWorkspace() {
               />
             </div>
             <div>
+              <label className="mb-1.5 block text-xs font-semibold">Pomodoro Focus (min)</label>
+              <input
+                type="number"
+                min={5}
+                max={120}
+                value={preferences.pomodoroFocusMinutes}
+                onChange={(e) =>
+                  updatePreferences({
+                    pomodoroFocusMinutes: Math.max(5, Number(e.target.value)),
+                  })
+                }
+                className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2 font-mono text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold">Short Break (min)</label>
+              <input
+                type="number"
+                min={1}
+                max={30}
+                value={preferences.pomodoroShortBreak}
+                onChange={(e) =>
+                  updatePreferences({
+                    pomodoroShortBreak: Math.max(1, Number(e.target.value)),
+                  })
+                }
+                className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2 font-mono text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-[var(--ws-surface-soft)] p-4 text-xs text-[var(--ws-text-secondary)]">
+            <div className="flex items-center gap-2 font-semibold text-[var(--ws-text)]">
+              <Database className="h-4 w-4 text-[#6D4CC3]" />
+              <span>Local IndexedDB Storage Summary</span>
+            </div>
+            <p className="mt-1 font-mono tabular-nums">
+              {tasks.length} tasks · {projects.length} projects · {notes.length} notes · All data stored locally in your browser.
+            </p>
+          </div>
+        </section>
+      </div>
+
+      {/* Local Backups & Export/Import */}
+      <section className="ws-card space-y-5 p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 className="font-display text-base font-bold text-[var(--ws-text)]">
+              Local Backups, Export & Recovery
+            </h2>
+            <p className="text-xs text-[var(--ws-text-secondary)]">
+              Create versioned local recovery points or transfer your workspace as portable JSON.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleExport}
+              className="flex h-9 items-center gap-1.5 rounded-xl border border-[var(--ws-border)] bg-[var(--ws-surface)] px-3.5 text-xs font-semibold text-[var(--ws-text)] hover:border-[#A78BFA]"
+            >
+              <Download className="h-3.5 w-3.5 text-[#6D4CC3]" />
+              <span>Export JSON</span>
+            </button>
+
+            <label className="flex h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--ws-border)] bg-[var(--ws-surface)] px-3.5 text-xs font-semibold text-[var(--ws-text)] hover:border-[#A78BFA]">
+              <Upload className="h-3.5 w-3.5 text-[#6D4CC3]" />
+              <span>Import JSON</span>
+              <input type="file" accept=".json,application/json" onChange={handleImportFile} className="hidden" />
+            </label>
+          </div>
+        </div>
+
+        {importError && (
+          <div className="rounded-xl border border-[#E58C9C] bg-[#FCE7F3] px-4 py-3 text-xs text-[var(--ws-error-text)]">
+            {importError}
+          </div>
+        )}
+
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            await createBackup(backupLabel || `Manual Backup ${new Date().toLocaleTimeString()}`);
+            setBackupLabel('');
+          }}
+          className="flex flex-wrap gap-2.5"
+        >
+          <input
+            type="text"
+            value={backupLabel}
+            onChange={(e) => setBackupLabel(e.target.value)}
+            placeholder="Snapshot label (e.g., Before Q1 Reset)"
+            className="min-w-[220px] flex-1 rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3.5 py-2 text-xs"
+          />
+          <button
+            type="submit"
+            className="flex h-9 items-center gap-1.5 rounded-xl bg-[#6D4CC3] px-4 text-xs font-semibold text-white hover:bg-[#5B3BB0]"
+          >
+            <Save className="h-3.5 w-3.5" />
+            <span>Create Local Snapshot</span>
+          </button>
+        </form>
+
+        {backups.length > 0 && (
+          <div className="divide-y divide-[var(--ws-border)] rounded-xl border border-[var(--ws-border)]">
+            {backups.map((bkp) => (
+              <div key={bkp.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs">
+                <div>
+                  <p className="font-semibold text-[var(--ws-text)]">{bkp.label}</p>
+                  <p className="font-mono text-[11px] text-[var(--ws-text-secondary)]">
+                    {new Date(bkp.createdAt).toLocaleString()} · {bkp.itemCount} records
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => restoreBackup(bkp.id)}
+                    className="flex items-center gap-1 rounded-lg bg-[var(--ws-soft-lavender)] px-3 py-1.5 font-semibold text-[#6D4CC3]"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>Restore</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => deleteBackup(bkp.id)}
+                    aria-label="Delete snapshot"
+                    className="rounded-lg p-1.5 text-[var(--ws-text-secondary)] hover:text-[var(--ws-error-text)]"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Reset / Re-seed Danger Zone */}
+      <section className="ws-card border-[#E58C9C]/60 p-6">
+        <h2 className="font-display text-base font-bold text-[var(--ws-error-text)]">
+          Workspace Recovery & Reset
+        </h2>
+        <p className="mt-1 text-xs text-[var(--ws-text-secondary)]">
+          Reload the initial sample dataset or permanently clear all active workspace records. Type{' '}
+          <span className="font-mono font-bold text-[var(--ws-text)]">RESET</span> to enable clearing.
+        </p>
+
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => loadSampleWorkspace()}
+            className="rounded-xl border border-[var(--ws-border)] bg-[var(--ws-surface)] px-4 py-2 text-xs font-semibold text-[var(--ws-text)] hover:border-[#A78BFA]"
+          >
+            Reload Sample Workspace
+          </button>
+
+          <input
+            type="text"
+            value={confirmResetText}
+            onChange={(e) => setConfirmResetText(e.target.value)}
+            placeholder="Type RESET to confirm"
+            className="w-44 rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2 font-mono text-xs"
+          />
+
+          <button
+            type="button"
+            disabled={confirmResetText !== 'RESET'}
+            onClick={async () => {
+              await resetWorkspace();
+              setConfirmResetText('');
+            }}
+            className="rounded-xl bg-[#A63A50] px-4 py-2 text-xs font-semibold text-white transition-opacity disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Reset All Data
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+}
