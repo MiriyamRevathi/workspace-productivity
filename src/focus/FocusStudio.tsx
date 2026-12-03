@@ -359,3 +359,155 @@ export function FocusStudio() {
                   />
                   <span>m</span>
                 </label>
+                <label className="flex items-center gap-1">
+                  <span className="text-[#827B94]">Break</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={30}
+                    value={shortBreakMins}
+                    onChange={(e) => {
+                      const val = Math.max(1, Number(e.target.value));
+                      setShortBreakMins(val);
+                      if (phase === 'short_break' && !running) setRemainingSec(val * 60);
+                    }}
+                    className="w-12 rounded-md border border-[#EAE4F3] px-1.5 py-0.5 text-center"
+                  />
+                  <span>m</span>
+                </label>
+                <label className="flex items-center gap-1">
+                  <span className="text-[#827B94]">Long</span>
+                  <input
+                    type="number"
+                    min={5}
+                    max={60}
+                    value={longBreakMins}
+                    onChange={(e) => {
+                      const val = Math.max(5, Number(e.target.value));
+                      setLongBreakMins(val);
+                      if (phase === 'long_break' && !running) setRemainingSec(val * 60);
+                    }}
+                    className="w-12 rounded-md border border-[#EAE4F3] px-1.5 py-0.5 text-center"
+                  />
+                  <span>m</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Right Side: Daily Focus Goal + Distraction Log + History */}
+        <div className="space-y-5 xl:col-span-4">
+          <section className="ws-card p-5">
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-sm font-bold text-[var(--ws-text)]">
+                Daily Focus Goal
+              </h3>
+              <span className="font-mono text-xs font-bold tabular-nums text-[#6D4CC3] dark:text-[#D1C1FF]">
+                {goalPct}%
+              </span>
+            </div>
+            <p className="mt-1 font-mono text-lg font-bold tabular-nums text-[var(--ws-text)]">
+              {formatMinutesHuman(todayFocusMins)} /{' '}
+              {formatMinutesHuman(preferences.dailyFocusGoalMinutes)}
+            </p>
+            <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[var(--ws-surface-soft)]">
+              <div
+                className="h-full rounded-full ws-gradient-accent"
+                style={{ width: `${goalPct}%` }}
+              />
+            </div>
+          </section>
+
+          <section className="ws-card p-5">
+            <h3 className="font-display text-sm font-bold text-[var(--ws-text)]">
+              Distraction Log
+            </h3>
+            <p className="mt-0.5 text-xs text-[var(--ws-text-secondary)]">
+              Park stray thoughts quickly without breaking flow.
+            </p>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!distractionInput.trim()) return;
+                setDistractions((prev) => [
+                  {
+                    id: generateId('dis'),
+                    note: distractionInput.trim(),
+                    timestamp: new Date().toISOString(),
+                  },
+                  ...prev,
+                ]);
+                setDistractionInput('');
+              }}
+              className="mt-3 flex gap-2"
+            >
+              <input
+                type="text"
+                value={distractionInput}
+                onChange={(e) => setDistractionInput(e.target.value)}
+                placeholder="Log a distraction to review later..."
+                className="flex-1 rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2 text-xs"
+              />
+              <button
+                type="submit"
+                className="rounded-xl bg-[var(--ws-soft-lavender)] px-3 text-[#6D4CC3]"
+                aria-label="Log distraction"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+            </form>
+            <div className="mt-3 space-y-1.5">
+              {distractions.length === 0 ? (
+                <p className="text-xs text-[var(--ws-text-secondary)]">
+                  Zero distractions captured in current session.
+                </p>
+              ) : (
+                distractions.map((d) => (
+                  <div
+                    key={d.id}
+                    className="flex items-center justify-between rounded-lg bg-[var(--ws-surface-soft)] px-3 py-1.5 text-xs"
+                  >
+                    <span>{d.note}</span>
+                    <span className="font-mono text-[10px] text-[var(--ws-text-secondary)]">
+                      {formatTimeFromIso(d.timestamp)}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          </section>
+
+          <section className="ws-card p-5">
+            <h3 className="mb-3 font-display text-sm font-bold text-[var(--ws-text)]">
+              Recent Focus Sessions ({focusSessions.length})
+            </h3>
+            <div className="max-h-52 space-y-2.5 overflow-y-auto">
+              {focusSessions.slice(0, 8).map((s) => {
+                const proj = projects.find((p) => p.id === s.projectId);
+                return (
+                  <div
+                    key={s.id}
+                    className="flex items-center justify-between border-b border-[var(--ws-border)] pb-2 text-xs last:border-0"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-[var(--ws-text)]">
+                        {s.focusMinutes}m {s.mode.replace('_', ' ')}
+                      </p>
+                      <p className="truncate text-[11px] text-[var(--ws-text-secondary)]">
+                        {proj?.name ?? 'General'} · {s.distractions.length} distractions
+                      </p>
+                    </div>
+                    <span className="shrink-0 font-mono text-[11px] tabular-nums text-[var(--ws-text-secondary)]">
+                      {formatTimeFromIso(s.completedAt)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}
