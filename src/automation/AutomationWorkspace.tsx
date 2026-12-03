@@ -192,3 +192,178 @@ export function AutomationWorkspace() {
           )}
         </section>
 
+        {/* Execution History */}
+        <section className="ws-card p-6 lg:col-span-5">
+          <h3 className="mb-3 font-display text-base font-bold text-[var(--ws-text)]">
+            Execution History ({logs.length})
+          </h3>
+          {logs.length === 0 ? (
+            <p className="py-6 text-sm text-[var(--ws-text-secondary)]">
+              No automation executions recorded yet. Click &ldquo;Run Rules Now&rdquo; to evaluate your workspace.
+            </p>
+          ) : (
+            <div className="max-h-[540px] divide-y divide-[var(--ws-border)] overflow-y-auto">
+              {logs.map((log) => (
+                <div key={log.id} className="py-3 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-[var(--ws-text)]">{log.ruleName}</span>
+                    <span className="shrink-0 font-mono text-[11px] tabular-nums text-[var(--ws-text-secondary)]">
+                      {formatTimeFromIso(log.timestamp)}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[var(--ws-text-secondary)]">{log.message}</p>
+                  <p className="mt-0.5 text-[11px] font-medium text-[#6D4CC3] dark:text-[#C8B2FF]">
+                    Target: {log.targetLabel}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Create Rule Modal */}
+      <Modal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        title="Build Automation Rule"
+        subtitle="Define a trigger event, optional condition filter, and local workspace action."
+      >
+        <form onSubmit={handleCreateRule} className="space-y-4">
+          {errors.length > 0 && (
+            <div className="rounded-xl border border-[#E58C9C] bg-[#FCE7F3] px-4 py-2.5 text-xs text-[var(--ws-error-text)]">
+              {errors.join(' ')}
+            </div>
+          )}
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold">Rule Name</label>
+            <input
+              type="text"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g., Tag urgent approaching deadlines"
+              className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3.5 py-2.5 text-sm"
+            />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold">Description</label>
+            <input
+              type="text"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3.5 py-2.5 text-sm"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold">1. Trigger Event</label>
+              <select
+                value={trigger}
+                onChange={(e) => setTrigger(e.target.value as AutomationTrigger)}
+                className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2 text-xs"
+              >
+                {Object.entries(TRIGGER_LABELS).map(([k, lbl]) => (
+                  <option key={k} value={k}>
+                    {lbl}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold">2. Action</label>
+              <select
+                value={action}
+                onChange={(e) => setAction(e.target.value as AutomationActionType)}
+                className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2 text-xs"
+              >
+                {Object.entries(ACTION_LABELS).map(([k, lbl]) => (
+                  <option key={k} value={k}>
+                    {lbl}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold">Priority Condition</label>
+              <select
+                value={priority}
+                onChange={(e) => setPriority(e.target.value as Priority | 'any')}
+                className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2 text-xs"
+              >
+                <option value="any">Any priority</option>
+                <option value="urgent">Urgent only</option>
+                <option value="high">High only</option>
+                <option value="medium">Medium only</option>
+                <option value="low">Low only</option>
+              </select>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold">Project Scope</label>
+              <select
+                value={projectId}
+                onChange={(e) => setProjectId(e.target.value)}
+                className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2 text-xs"
+              >
+                <option value="any">All projects</option>
+                {projects
+                  .filter((p) => !p.archived)
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+              </select>
+            </div>
+            {trigger === 'deadline_approaching' && (
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold">Days Before Due</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={30}
+                  value={daysBefore}
+                  onChange={(e) => setDaysBefore(Number(e.target.value))}
+                  className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2 font-mono text-xs"
+                />
+              </div>
+            )}
+          </div>
+
+          {action === 'add_tag' && (
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold">Tag to Apply</label>
+              <input
+                type="text"
+                value={actionValue}
+                onChange={(e) => setActionValue(e.target.value)}
+                placeholder="e.g., attention"
+                className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3.5 py-2 text-xs"
+              />
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2 border-t border-[var(--ws-border)] pt-4">
+            <button
+              type="button"
+              onClick={() => setModalOpen(false)}
+              className="rounded-xl border border-[var(--ws-border)] px-4 py-2 text-xs font-semibold"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="rounded-xl bg-[#6D4CC3] px-5 py-2 text-xs font-semibold text-white"
+            >
+              Save Rule
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
