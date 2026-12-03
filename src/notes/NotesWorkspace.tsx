@@ -465,3 +465,226 @@ export function NotesWorkspace() {
                     className="flex h-8 items-center gap-1 rounded-lg border border-[var(--ws-border)] px-2.5 text-xs font-medium text-[var(--ws-text)] hover:border-[#A78BFA]"
                   >
                     <Clock className="h-3.5 w-3.5 text-[#6D4CC3]" />
+                    <span>Snapshot</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setHistoryOpen(!historyOpen)}
+                    className="flex h-8 items-center gap-1 rounded-lg border border-[var(--ws-border)] px-2.5 text-xs font-medium text-[var(--ws-text)] hover:border-[#A78BFA]"
+                  >
+                    <History className="h-3.5 w-3.5 text-[#6D4CC3]" />
+                    <span>History ({activeNote.versions.length})</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => deleteNote(activeNote.id)}
+                    aria-label="Delete note"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--ws-error-text)] hover:bg-[#FCE7F3]"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Tags & Autosave metadata */}
+              <div className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs text-[var(--ws-text-secondary)]">
+                <div className="flex flex-wrap items-center gap-2">
+                  {activeNote.tags.map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() =>
+                        updateNote(activeNote.id, {
+                          tags: activeNote.tags.filter((t) => t !== tag),
+                        })
+                      }
+                      className="font-medium text-[#6D4CC3] hover:underline"
+                    >
+                      #{tag}
+                    </button>
+                  ))}
+                  <form onSubmit={handleAddTag} className="inline-flex">
+                    <input
+                      type="text"
+                      value={tagInput}
+                      onChange={(e) => setTagInput(e.target.value)}
+                      placeholder="+ tag"
+                      className="w-20 bg-transparent text-xs text-[var(--ws-text)] focus:outline-none"
+                    />
+                  </form>
+                </div>
+                <span className="font-mono text-[11px]">
+                  Autosaved · Updated {formatTimeFromIso(activeNote.updatedAt)}
+                </span>
+              </div>
+
+              {/* Version History Strip */}
+              {historyOpen && (
+                <div className="mb-4 rounded-xl border border-[var(--ws-border)] bg-[var(--ws-surface-soft)] p-3.5">
+                  <h4 className="mb-2 text-xs font-bold text-[var(--ws-text)]">Version History</h4>
+                  {activeNote.versions.length === 0 ? (
+                    <p className="text-xs text-[var(--ws-text-secondary)]">
+                      No snapshots yet. Click &ldquo;Snapshot&rdquo; to save a restore point.
+                    </p>
+                  ) : (
+                    <div className="space-y-1.5">
+                      {activeNote.versions.map((ver) => (
+                        <div key={ver.id} className="flex items-center justify-between text-xs">
+                          <span className="text-[var(--ws-text)]">
+                            {ver.title} · {new Date(ver.savedAt).toLocaleString()}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              updateNote(activeNote.id, { title: ver.title, content: ver.content }, true);
+                              showToast('Restored note version');
+                            }}
+                            className="font-semibold text-[#6D4CC3] hover:underline"
+                          >
+                            Restore
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Editor / Preview Panes */}
+              <div
+                className={`grid flex-1 gap-5 ${
+                  editorMode === 'split' ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'
+                }`}
+              >
+                {(editorMode === 'write' || editorMode === 'split') && (
+                  <textarea
+                    value={activeNote.content}
+                    onChange={(e) => updateNote(activeNote.id, { content: e.target.value })}
+                    placeholder="Write in Markdown. Use [[Note Title]] to create internal links between notes..."
+                    className="min-h-[380px] w-full resize-none rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] p-4 font-mono text-xs leading-relaxed text-[var(--ws-text)] focus:border-[#6D4CC3] focus:outline-none"
+                  />
+                )}
+                {(editorMode === 'preview' || editorMode === 'split') && (
+                  <div className="min-h-[380px] overflow-y-auto rounded-xl border border-[var(--ws-border)] bg-[var(--ws-surface)] p-5">
+                    {renderSafeMarkdown(activeNote.content, handleNavigateByTitle)}
+                  </div>
+                )}
+              </div>
+
+              {/* Links & Backlinks Footer */}
+              <div className="mt-5 grid grid-cols-1 gap-4 border-t border-[var(--ws-border)] pt-4 md:grid-cols-2">
+                <div>
+                  <h4 className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-[var(--ws-text)]">
+                    <Link2 className="h-3.5 w-3.5 text-[#6D4CC3]" />
+                    <span>Backlinks ({backlinks.length})</span>
+                  </h4>
+                  {backlinks.length === 0 ? (
+                    <p className="text-xs text-[var(--ws-text-secondary)]">
+                      No other notes reference [[{activeNote.title}]] yet.
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap gap-3 text-xs">
+                      {backlinks.map((bl) => (
+                        <button
+                          key={bl.id}
+                          type="button"
+                          onClick={() => setSelectedNoteId(bl.id)}
+                          className="font-semibold text-[#6D4CC3] hover:underline"
+                        >
+                          {bl.title}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <h4 className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-[var(--ws-text)]">
+                    <BookOpen className="h-3.5 w-3.5 text-[#6D4CC3]" />
+                    <span>Outgoing Links ({outgoingLinks.length})</span>
+                  </h4>
+                  {outgoingLinks.length === 0 ? (
+                    <p className="text-xs text-[var(--ws-text-secondary)]">
+                      Type [[Note Title]] to link concepts together.
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap gap-3 text-xs">
+                      {outgoingLinks.map((titleLink) => (
+                        <button
+                          key={titleLink}
+                          type="button"
+                          onClick={() => handleNavigateByTitle(titleLink)}
+                          className="font-semibold text-[#6D4CC3] hover:underline"
+                        >
+                          [[{titleLink}]]
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <EmptyState
+              title="No note selected"
+              description="Create a knowledge base note to organize ideas, meeting notes, and linked references."
+              actionLabel="Create First Note"
+              onAction={() => handleCreateNoteFromTemplate()}
+            />
+          )}
+        </section>
+      </div>
+
+      <Modal
+        open={newNotebookModal}
+        onClose={() => setNewNotebookModal(false)}
+        title="Create Notebook"
+        maxWidth="max-w-md"
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!notebookName.trim()) return;
+            const nb = await addNotebook(
+              notebookName.trim(),
+              LAVENDER_PALETTE[notebooks.length % LAVENDER_PALETTE.length].hex
+            );
+            setSelectedNotebookId(nb.id);
+            setNotebookName('');
+            setNewNotebookModal(false);
+          }}
+          className="space-y-4"
+        >
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold">Notebook Name</label>
+            <input
+              type="text"
+              required
+              value={notebookName}
+              onChange={(e) => setNotebookName(e.target.value)}
+              placeholder="e.g., Research & Literature"
+              className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3.5 py-2.5 text-sm"
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setNewNotebookModal(false)}
+              className="rounded-xl border border-[var(--ws-border)] px-4 py-2 text-xs font-semibold"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="rounded-xl bg-[#6D4CC3] px-4 py-2 text-xs font-semibold text-white"
+            >
+              Create
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
