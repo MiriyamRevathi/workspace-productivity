@@ -228,3 +228,203 @@ export function AppShell({ children, rightPanel, onQuickCreateTask }: AppShellPr
                         : 'text-[var(--ws-text-secondary)] hover:bg-[var(--ws-surface-soft)] hover:text-[var(--ws-text)]'
                     }`}
                   >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </nav>
+
+      <div className="border-t border-[var(--ws-border)] px-4 py-3.5">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveView('settings');
+              setMobileMenuOpen(false);
+            }}
+            className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-[var(--ws-surface-soft)]"
+          >
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full ws-gradient-accent font-display text-xs font-bold text-white shadow-xs">
+              {(currentUser?.name ?? preferences.userName)
+                .split(' ')
+                .map((w) => w[0])
+                .join('')
+                .slice(0, 2)
+                .toUpperCase()}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-[var(--ws-text)]">
+                {currentUser?.name ?? preferences.userName}
+              </p>
+              <p className="truncate text-xs text-[var(--ws-text-secondary)]">
+                {currentUser?.email ?? 'Local Workspace'}
+              </p>
+            </div>
+          </button>
+          {currentUser && (
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                signOutAccount();
+              }}
+              aria-label="Sign out"
+              title="Sign out"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--ws-border)] text-[var(--ws-text-secondary)] transition-colors hover:border-[#F43F5E]/50 hover:bg-[#FFE4E6] hover:text-[#E11D48] dark:hover:bg-[#3F1D2B] dark:hover:text-[#FDA4AF]"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="flex min-h-screen w-full bg-[var(--ws-bg)] text-[var(--ws-text)]">
+      {/* Desktop Sidebar */}
+      <aside
+        style={{ width: `${sidebarWidth}px` }}
+        className="relative hidden shrink-0 border-r border-[var(--ws-border)] bg-[var(--ws-surface)] lg:block"
+      >
+        <div className="sticky top-0 h-screen">{renderSidebarContent()}</div>
+        <div
+          onMouseDown={startResizeSidebar}
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize sidebar"
+          className="absolute right-0 top-0 h-full w-1 cursor-col-resize transition-colors hover:bg-[#A78BFA]/50"
+        />
+      </aside>
+
+      {/* Mobile Drawer */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-40 flex bg-[#29243A]/40 lg:hidden"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setMobileMenuOpen(false);
+          }}
+        >
+          <aside className="h-full w-64 border-r border-[var(--ws-border)] bg-[var(--ws-surface)] shadow-xl">
+            {renderSidebarContent()}
+          </aside>
+        </div>
+      )}
+
+      {/* Main Column */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Top Toolbar */}
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-6 border-b border-[var(--ws-border)] bg-[var(--ws-surface)]/95 px-5 backdrop-blur-sm lg:px-8">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="flex h-10 w-10 items-center justify-center rounded-xl text-[var(--ws-text-secondary)] hover:bg-[var(--ws-soft-lavender)] lg:hidden"
+              aria-label="Open navigation menu"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
+            <div className="flex min-w-0 items-center gap-2 text-sm">
+              <span className="hidden text-[var(--ws-text-secondary)] sm:inline whitespace-nowrap">
+                WorkSphere
+              </span>
+              <span className="hidden text-[var(--ws-text-secondary)] sm:inline" aria-hidden="true">
+                /
+              </span>
+              <h1 className="truncate font-display text-base font-bold text-[var(--ws-text)]">
+                {VIEW_TITLES[activeView]}
+              </h1>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-3">
+            {activeTimer && (
+              <div className="hidden items-center gap-2 rounded-xl border border-[#A78BFA]/50 bg-[var(--ws-soft-lavender)] px-3 py-1.5 text-xs md:flex">
+                <button
+                  type="button"
+                  onClick={() => setActiveView('time')}
+                  className="max-w-[150px] truncate font-medium text-[var(--ws-text)]"
+                >
+                  {activeTimer.description}
+                </button>
+                <span className="font-mono font-semibold tabular-nums text-[#6D4CC3] dark:text-[#D1C1FF]">
+                  {formatDurationSeconds(elapsedSec)}
+                </span>
+                {activeTimer.isRunning ? (
+                  <button
+                    type="button"
+                    onClick={() => pauseTimer()}
+                    aria-label="Pause timer"
+                    className="rounded-md p-1 text-[#6D4CC3] hover:bg-white/60"
+                  >
+                    <Pause className="h-3.5 w-3.5" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => resumeTimer()}
+                    aria-label="Resume timer"
+                    className="rounded-md p-1 text-[#6D4CC3] hover:bg-white/60"
+                  >
+                    <Play className="h-3.5 w-3.5" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => stopTimer()}
+                  aria-label="Stop and save timer"
+                  className="rounded-md p-1 text-[#A63A50] hover:bg-white/60"
+                >
+                  <Square className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setCommandPaletteOpen(true)}
+              aria-label="Open Command Center"
+              className="flex h-10 items-center gap-2 rounded-xl border border-[var(--ws-border)] bg-[var(--ws-surface)] px-3 text-xs font-medium text-[var(--ws-text-secondary)] transition-colors hover:border-[#7C3AED] hover:text-[var(--ws-text)] whitespace-nowrap shrink-0"
+            >
+              <Search className="h-4 w-4" />
+              <span className="hidden sm:inline">Command</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onQuickCreateTask}
+              className="flex h-10 items-center gap-2 rounded-xl ws-gradient-accent px-4 text-xs font-semibold text-white shadow-sm transition-opacity hover:opacity-95 whitespace-nowrap shrink-0"
+            >
+              <Plus className="h-4 w-4" />
+              <span>New Task</span>
+            </button>
+          </div>
+        </header>
+
+        {/* Central Viewport + Optional Right Inspector */}
+        <div className="flex min-w-0 flex-1">
+          <main className="min-w-0 flex-1 px-5 py-6 lg:px-8 lg:py-7">{children}</main>
+          {rightPanel && (
+            <aside className="hidden w-[390px] shrink-0 border-l border-[var(--ws-border)] bg-[var(--ws-surface)] xl:block">
+              <div className="sticky top-16 h-[calc(100vh-4rem)] overflow-y-auto">{rightPanel}</div>
+            </aside>
+          )}
+        </div>
+      </div>
+
+      {/* Toast Notification */}
+      {toastMessage && (
+        <div
+          role="status"
+          className="fixed bottom-5 right-5 z-50 rounded-xl border border-[#A78BFA]/40 bg-[#29243A] px-4 py-3 text-sm font-medium text-white shadow-lg"
+        >
+          {toastMessage}
+        </div>
+      )}
+    </div>
+  );
+}
