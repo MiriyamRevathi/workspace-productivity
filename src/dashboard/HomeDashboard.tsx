@@ -1,0 +1,226 @@
+import React, { useMemo } from 'react';
+import {
+  ArrowRight,
+  Calendar,
+  CheckCircle2,
+  Circle,
+  Clock,
+  Compass,
+  FileText,
+  Flame,
+  FolderKanban,
+  Play,
+  Plus,
+  Target,
+} from 'lucide-react';
+import { useWorkSphereStore } from '../store/useWorkSphereStore';
+import { useAnalyticsWorker } from '../analytics/useAnalyticsWorker';
+import { computeProjectProgress } from '../projects/projectService';
+import { computeHabitStats } from '../habits/habitService';
+import { computeGoalProgress } from '../goals/goalService';
+import { expandRecurringEvents } from '../calendar/calendarService';
+import { isTaskOverdue, PRIORITY_ORDER } from '../tasks/taskService';
+import {
+  formatFullDate,
+  formatMinutesHuman,
+  formatShortDate,
+  formatTimeFromIso,
+  toDateKey,
+} from '../utils/dates';
+
+interface HomeDashboardProps {
+  onQuickCreateTask: () => void;
+}
+
+export function HomeDashboard({ onQuickCreateTask }: HomeDashboardProps) {
+  const preferences = useWorkSphereStore((s) => s.preferences);
+  const tasks = useWorkSphereStore((s) => s.tasks);
+  const projects = useWorkSphereStore((s) => s.projects);
+  const events = useWorkSphereStore((s) => s.events);
+  const habits = useWorkSphereStore((s) => s.habits);
+  const goals = useWorkSphereStore((s) => s.goals);
+  const activities = useWorkSphereStore((s) => s.activities);
+
+  const setActiveView = useWorkSphereStore((s) => s.setActiveView);
+  const setSelectedTaskId = useWorkSphereStore((s) => s.setSelectedTaskId);
+  const setSelectedProjectId = useWorkSphereStore((s) => s.setSelectedProjectId);
+  const toggleTaskStatus = useWorkSphereStore((s) => s.toggleTaskStatus);
+  const toggleHabitCompletion = useWorkSphereStore((s) => s.toggleHabitCompletion);
+  const startTimer = useWorkSphereStore((s) => s.startTimer);
+
+  const analytics = useAnalyticsWorker();
+  const todayKey = toDateKey();
+
+  const activeProjects = useMemo(() => projects.filter((p) => !p.archived), [projects]);
+  const activeHabits = useMemo(() => habits.filter((h) => !h.archived), [habits]);
+
+  const todaysPriorities = useMemo(() => {
+    return tasks
+      .filter((t) => !t.archived && t.status !== 'done')
+      .filter((t) => t.dueDate === todayKey || isTaskOverdue(t, todayKey) || t.priority === 'urgent' || t.highlighted)
+      .sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority])
+      .slice(0, 6);
+  }, [tasks, todayKey]);
+
+  const upcomingTasks = useMemo(() => {
+    return tasks
+      .filter((t) => !t.archived && t.status !== 'done' && t.dueDate && t.dueDate > todayKey)
+      .sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''))
+      .slice(0, 5);
+  }, [tasks, todayKey]);
+
+  const upcomingEvents = useMemo(() => {
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(start.getTime() + 4 * 86400000);
+    return expandRecurringEvents(events, start, end).slice(0, 5);
+  }, [events]);
+
+  const completedHabitsToday = activeHabits.filter((h) => Boolean(h.completions[todayKey])).length;
+  const bestStreak = useMemo(
+    () =>
+      activeHabits.reduce(
+        (max, h) => Math.max(max, computeHabitStats(h, todayKey).currentStreak),
+        0
+      ),
+    [activeHabits, todayKey]
+  );
+
+  const greeting = useMemo(() => {
+    const hr = new Date().getHours();
+    if (hr < 12) return 'Good morning';
+    if (hr < 18) return 'Good afternoon';
+    return 'Good evening';
+  }, []);
+
+  const firstName = preferences.userName.split(' ')[0] || 'there';
+
+  return (
+    <div className="mx-auto max-w-[1360px] space-y-6">
+      {/* Welcome & Quick Actions Banner */}
+      <section className="ws-card ws-gradient-hero p-6 lg:p-7">
+        <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+          <div>
+            <p className="text-xs font-medium text-[var(--ws-text-secondary)]">
+              {formatFullDate()}
+            </p>
+            <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-[var(--ws-text)] lg:text-3xl">
+              {greeting}, {firstName}
+            </h2>
+            <p className="mt-1.5 text-sm text-[var(--ws-text-secondary)]">
+              {todaysPriorities.length} priority {todaysPriorities.length === 1 ? 'task' : 'tasks'} queued today ·{' '}
+              {completedHabitsToday} of {activeHabits.length} daily habits completed ·{' '}
+              {formatMinutesHuman(analytics.todayFocusMinutes)} focused today
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={onQuickCreateTask}
+              className="flex h-10 items-center gap-2 rounded-xl bg-[#6D4CC3] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#5B3BB0] whitespace-nowrap"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Add Task</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveView('focus')}
+              className="flex h-10 items-center gap-2 rounded-xl border border-[var(--ws-border)] bg-[var(--ws-surface)] px-4 text-xs font-semibold text-[var(--ws-text)] transition-colors hover:border-[#A78BFA] whitespace-nowrap"
+            >
+              <Compass className="h-4 w-4 text-[#6D4CC3]" />
+              <span>Focus Studio</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveView('notes')}
+              className="flex h-10 items-center gap-2 rounded-xl border border-[var(--ws-border)] bg-[var(--ws-surface)] px-4 text-xs font-semibold text-[var(--ws-text)] transition-colors hover:border-[#A78BFA] whitespace-nowrap"
+            >
+              <FileText className="h-4 w-4 text-[#6D4CC3]" />
+              <span>Open Notes</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* 4 Derived KPI Summary Cells */}
+      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <button
+          type="button"
+          onClick={() => setActiveView('tasks')}
+          className="ws-card p-5 text-left transition-colors hover:border-[#A78BFA]"
+        >
+          <p className="text-xs font-medium text-[var(--ws-text-secondary)]">Task Completion</p>
+          <div className="mt-2 flex items-baseline justify-between">
+            <span className="font-mono text-2xl font-bold tabular-nums text-[var(--ws-text)]">
+              {analytics.tasksCompleted}/{analytics.tasksTotal}
+            </span>
+            <span className="font-mono text-xs font-semibold tabular-nums text-[#6D4CC3] dark:text-[#C8B2FF]">
+              {analytics.completionRatePercent}%
+            </span>
+          </div>
+          <p className="mt-1.5 text-xs text-[var(--ws-text-secondary)]">
+            {analytics.tasksOverdue > 0
+              ? `${analytics.tasksOverdue} overdue · ${analytics.tasksInProgress} in progress`
+              : `${analytics.tasksInProgress} actively in progress`}
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveView('time')}
+          className="ws-card p-5 text-left transition-colors hover:border-[#A78BFA]"
+        >
+          <p className="text-xs font-medium text-[var(--ws-text-secondary)]">Tracked & Focus Time</p>
+          <div className="mt-2 flex items-baseline justify-between">
+            <span className="font-mono text-2xl font-bold tabular-nums text-[var(--ws-text)]">
+              {formatMinutesHuman(analytics.totalTrackedMinutes)}
+            </span>
+            <span className="font-mono text-xs font-semibold tabular-nums text-[#6D4CC3] dark:text-[#C8B2FF]">
+              {formatMinutesHuman(analytics.todayFocusMinutes)} focus
+            </span>
+          </div>
+          <p className="mt-1.5 text-xs text-[var(--ws-text-secondary)]">
+            Daily focus goal: {formatMinutesHuman(preferences.dailyFocusGoalMinutes)}
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveView('habits')}
+          className="ws-card p-5 text-left transition-colors hover:border-[#A78BFA]"
+        >
+          <p className="text-xs font-medium text-[var(--ws-text-secondary)]">Habit Consistency</p>
+          <div className="mt-2 flex items-baseline justify-between">
+            <span className="font-mono text-2xl font-bold tabular-nums text-[var(--ws-text)]">
+              {analytics.avgHabitCompletionRate}%
+            </span>
+            <span className="font-mono text-xs font-semibold tabular-nums text-[var(--ws-success-text)]">
+              {bestStreak}d top streak
+            </span>
+          </div>
+          <p className="mt-1.5 text-xs text-[var(--ws-text-secondary)]">
+            {completedHabitsToday} of {activeHabits.length} completed today
+          </p>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveView('goals')}
+          className="ws-card p-5 text-left transition-colors hover:border-[#A78BFA]"
+        >
+          <p className="text-xs font-medium text-[var(--ws-text-secondary)]">Goal Progress</p>
+          <div className="mt-2 flex items-baseline justify-between">
+            <span className="font-mono text-2xl font-bold tabular-nums text-[var(--ws-text)]">
+              {analytics.avgGoalProgress}%
+            </span>
+            <span className="font-mono text-xs font-semibold tabular-nums text-[#6D4CC3] dark:text-[#C8B2FF]">
+              {goals.length} active
+            </span>
+          </div>
+          <p className="mt-1.5 text-xs text-[var(--ws-text-secondary)]">
+            Derived from milestones & linked projects
+          </p>
+        </button>
+      </section>
+
