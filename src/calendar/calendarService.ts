@@ -91,3 +91,93 @@ export function expandRecurringEvents(
   return results.sort((a, b) => a.start.localeCompare(b.start));
 }
 
+export interface EventOverlap {
+  eventA: ExpandedCalendarEvent;
+  eventB: ExpandedCalendarEvent;
+}
+
+export function detectEventOverlaps(events: ExpandedCalendarEvent[]): EventOverlap[] {
+  const timed = events
+    .filter((e) => !e.allDay)
+    .sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
+
+  const overlaps: EventOverlap[] = [];
+  for (let i = 0; i < timed.length; i += 1) {
+    const a = timed[i];
+    const aEnd = new Date(a.end).getTime();
+    for (let j = i + 1; j < timed.length; j += 1) {
+      const b = timed[j];
+      const bStart = new Date(b.start).getTime();
+      if (bStart < aEnd) {
+        overlaps.push({ eventA: a, eventB: b });
+      } else {
+        break;
+      }
+    }
+  }
+  return overlaps;
+}
+
+export function rescheduleEventToDate(
+  event: CalendarEvent,
+  targetDateKey: string,
+  newHour?: number
+): CalendarEvent {
+  const oldStart = new Date(event.start);
+  const oldEnd = new Date(event.end);
+  const durationMs = Math.max(30 * 60 * 1000, oldEnd.getTime() - oldStart.getTime());
+
+  const [y, m, d] = targetDateKey.split('-').map(Number);
+  const nextStart = new Date(
+    y,
+    (m || 1) - 1,
+    d || 1,
+    newHour !== undefined ? newHour : oldStart.getHours(),
+    newHour !== undefined ? 0 : oldStart.getMinutes()
+  );
+  const nextEnd = new Date(nextStart.getTime() + durationMs);
+
+  return {
+    ...event,
+    start: nextStart.toISOString(),
+    end: nextEnd.toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+function formatIcsDate(iso: string): string {
+  const d = new Date(iso);
+  return d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+}
+
+function escapeIcsText(text: string): string {
+  return text.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+}
+
+export function exportEventsToICS(events: CalendarEvent[]): string {
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//WorkSphere//Personal Productivity OS//EN',
+    'CALSCALE:GREGORIAN',
+  ];
+
+  for (const evt of events) {
+    lines.push('BEGIN:VEVENT');
+    lines.push(`UID:${evt.id}@worksphere.local`);
+    lines.push(`DTSTAMP:${formatIcsDate(evt.updatedAt)}`);
+    lines.push(`DTSTART:${formatIcsDate(evt.start)}`);
+    lines.push(`DTEND:${formatIcsDate(evt.end)}`);
+    lines.push(`SUMMARY:${escapeIcsText(evt.title)}`);
+    if (evt.description) {
+      lines.push(`DESCRIPTION:${escapeIcsText(evt.description)}`);
+    }
+    if (evt.recurrence !== 'none') {
+      lines.push(`RRULE:FREQ=${evt.recurrence.toUpperCase()}`);
+    }
+    lines.push('END:VEVENT');
+  }
+
+  lines.push('END:VCALENDAR');
+  return lines.join('\r\n');
+}
