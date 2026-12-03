@@ -93,3 +93,87 @@ export function wouldCreateDependencyCycle(
   return false;
 }
 
+export function getUnresolvedDependencies(task: Task, allTasks: Task[]): Task[] {
+  if (task.dependencies.length === 0) return [];
+  const taskMap = new Map(allTasks.map((t) => [t.id, t]));
+  return task.dependencies
+    .map((id) => taskMap.get(id))
+    .filter((dep): dep is Task => Boolean(dep && dep.status !== 'done' && !dep.archived));
+}
+
+export function isTaskOverdue(task: Task, todayKey: string = toDateKey()): boolean {
+  if (task.status === 'done' || task.archived || !task.dueDate) return false;
+  return task.dueDate < todayKey;
+}
+
+export function getSubtaskCompletion(task: Task): { done: number; total: number; percent: number } {
+  const total = task.subtasks.length;
+  if (total === 0) return { done: 0, total: 0, percent: task.status === 'done' ? 100 : 0 };
+  const done = task.subtasks.filter((s) => s.completed).length;
+  return { done, total, percent: Math.round((done / total) * 100) };
+}
+
+export function computeNextRecurrenceDate(dateKey: string, recurrence: Recurrence): string | null {
+  if (recurrence === 'none') return null;
+  if (recurrence === 'daily') return addDays(dateKey, 1);
+  if (recurrence === 'weekly') return addDays(dateKey, 7);
+  if (recurrence === 'monthly') return addMonths(dateKey, 1);
+  return null;
+}
+
+export function createNextRecurringTask(completedTask: Task): Task | null {
+  if (completedTask.recurrence === 'none') return null;
+  const baseDue = completedTask.dueDate ?? toDateKey();
+  const nextDue = computeNextRecurrenceDate(baseDue, completedTask.recurrence);
+  const nextStart = completedTask.startDate
+    ? computeNextRecurrenceDate(completedTask.startDate, completedTask.recurrence)
+    : null;
+
+  return createTaskEntity({
+    title: completedTask.title,
+    description: completedTask.description,
+    projectId: completedTask.projectId,
+    status: 'todo',
+    priority: completedTask.priority,
+    startDate: nextStart,
+    dueDate: nextDue,
+    recurrence: completedTask.recurrence,
+    subtasks: completedTask.subtasks.map((s) => ({ ...s, id: generateId('sub'), completed: false })),
+    checklist: completedTask.checklist.map((c) => ({ ...c, id: generateId('chk'), checked: false })),
+    tags: [...completedTask.tags],
+    dependencies: [],
+    estimatedMinutes: completedTask.estimatedMinutes,
+    actualMinutes: 0,
+  });
+}
+
+export function duplicateTaskEntity(source: Task): Task {
+  return createTaskEntity({
+    ...source,
+    id: generateId('tsk'),
+    title: `${source.title} (Copy)`,
+    status: source.status === 'done' ? 'todo' : source.status,
+    subtasks: source.subtasks.map((s) => ({ ...s, id: generateId('sub'), completed: false })),
+    checklist: source.checklist.map((c) => ({ ...c, id: generateId('chk'), checked: false })),
+    comments: [],
+    actualMinutes: 0,
+    completedAt: null,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  });
+}
+
+export const PRIORITY_ORDER: Record<Priority, number> = {
+  urgent: 0,
+  high: 1,
+  medium: 2,
+  low: 3,
+};
+
+export const TASK_STATUS_COLUMNS: { id: TaskStatus; label: string }[] = [
+  { id: 'backlog', label: 'Backlog' },
+  { id: 'todo', label: 'To Do' },
+  { id: 'in_progress', label: 'In Progress' },
+  { id: 'review', label: 'In Review' },
+  { id: 'done', label: 'Completed' },
+];
