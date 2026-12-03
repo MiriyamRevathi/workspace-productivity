@@ -213,3 +213,210 @@ export function HabitsWorkspace() {
                     <td className="py-3.5 text-right font-mono text-xs font-semibold tabular-nums text-[var(--ws-text)]">
                       {stats.completionRate30d}%
                     </td>
+                    <td className="py-3.5 text-right">
+                      <button
+                        type="button"
+                        onClick={() => deleteHabit(habit.id)}
+                        aria-label={`Delete ${habit.name}`}
+                        className="rounded-lg p-1.5 text-[var(--ws-text-secondary)] hover:bg-[#FCE7F3] hover:text-[var(--ws-error-text)]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </section>
+      )}
+
+      {/* 12-Week Calendar Heatmap & Missed-Day Analysis */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <section className="ws-card p-6 lg:col-span-7">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <h3 className="font-display text-base font-bold text-[var(--ws-text)]">
+                12-Week Consistency Heatmap
+              </h3>
+              <p className="text-xs text-[var(--ws-text-secondary)]">
+                Daily completion density across all active habits
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 text-[11px] text-[var(--ws-text-secondary)]">
+              <span>Less</span>
+              {([0, 1, 2, 3, 4] as const).map((lvl) => (
+                <span
+                  key={lvl}
+                  className="h-3 w-3 rounded-[3px] border border-[var(--ws-border)]"
+                  style={{ backgroundColor: heatmapFill(lvl) }}
+                />
+              ))}
+              <span>More</span>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto pb-1">
+            <div className="grid grid-flow-col grid-rows-7 gap-1.5 min-w-[440px]">
+              {heatmap.map((cell) => (
+                <div
+                  key={cell.dateKey}
+                  title={`${cell.dateKey}: ${cell.count}/${cell.totalHabits} habits completed`}
+                  className="h-4 w-4 rounded-[4px] border border-[var(--ws-border)]/50"
+                  style={{ backgroundColor: heatmapFill(cell.intensity) }}
+                />
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="ws-card p-6 lg:col-span-5">
+          <h3 className="font-display text-base font-bold text-[var(--ws-text)]">
+            Missed-Day Analysis (30 Days)
+          </h3>
+          <p className="mt-0.5 text-xs text-[var(--ws-text-secondary)]">
+            Identify which days of the week need extra schedule protection
+          </p>
+
+          {(() => {
+            const maxMiss = Math.max(1, ...aggregatedMissedByDay);
+            return (
+              <div className="mt-5 grid grid-cols-7 gap-2">
+                {aggregatedMissedByDay.map((missed, idx) => {
+                  const pct = Math.max(8, Math.round((missed / maxMiss) * 100));
+                  return (
+                    <div key={WEEKDAY_LABELS[idx]} className="flex flex-col items-center gap-1.5">
+                      <span className="font-mono text-[11px] tabular-nums text-[var(--ws-text-secondary)]">
+                        {missed}
+                      </span>
+                      <div className="flex h-24 w-full items-end rounded-lg bg-[var(--ws-surface-soft)] p-1">
+                        <div
+                          className="w-full rounded-md bg-[#E58C9C]"
+                          style={{ height: `${pct}%` }}
+                        />
+                      </div>
+                      <span className="text-xs font-medium text-[var(--ws-text-secondary)]">
+                        {WEEKDAY_LABELS[idx]}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            );
+          })()}
+        </section>
+      </div>
+
+      {/* Create Habit Modal */}
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Create New Habit">
+        <form onSubmit={handleCreateHabit} className="space-y-4">
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold">Habit Name</label>
+            <input
+              type="text"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g., 30-Minute Morning Reading"
+              className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3.5 py-2.5 text-sm"
+            />
+          </div>
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold">Description</label>
+            <input
+              type="text"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3.5 py-2.5 text-sm"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold">Category</label>
+              <input
+                type="text"
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold">Schedule</label>
+              <select
+                value={frequency}
+                onChange={(e) => setFrequency(e.target.value as HabitFrequency)}
+                className="w-full rounded-xl border border-[var(--ws-border)] bg-[var(--ws-bg)] px-3 py-2 text-sm"
+              >
+                <option value="daily">Daily</option>
+                <option value="weekly">Weekly</option>
+                <option value="custom">Custom Days</option>
+              </select>
+            </div>
+          </div>
+
+          {frequency === 'custom' && (
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold">Active Days</label>
+              <div className="flex flex-wrap gap-1.5">
+                {WEEKDAY_LABELS.map((lbl, idx) => {
+                  const active = customDays.includes(idx);
+                  return (
+                    <button
+                      key={lbl}
+                      type="button"
+                      onClick={() =>
+                        setCustomDays((prev) =>
+                          active ? prev.filter((d) => d !== idx) : [...prev, idx]
+                        )
+                      }
+                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                        active
+                          ? 'bg-[#6D4CC3] text-white'
+                          : 'border border-[var(--ws-border)] text-[var(--ws-text-secondary)]'
+                      }`}
+                    >
+                      {lbl}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold">Accent Color</label>
+            <div className="flex flex-wrap gap-2">
+              {LAVENDER_PALETTE.map((swatch) => (
+                <button
+                  key={swatch.hex}
+                  type="button"
+                  onClick={() => setColor(swatch.hex)}
+                  className={`h-6 w-6 rounded-full ${
+                    color === swatch.hex ? 'ring-2 ring-[#29243A] ring-offset-2' : ''
+                  }`}
+                  style={{ backgroundColor: swatch.hex }}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 border-t border-[var(--ws-border)] pt-4">
+            <button
+              type="button"
+              onClick={() => setModalOpen(false)}
+              className="rounded-xl border border-[var(--ws-border)] px-4 py-2 text-xs font-semibold"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="rounded-xl bg-[#6D4CC3] px-5 py-2 text-xs font-semibold text-white"
+            >
+              Add Habit
+            </button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}
