@@ -201,3 +201,203 @@ export interface Goal {
 
 export interface TimeEntry {
   id: string;
+  taskId: string | null;
+  projectId: string | null;
+  description: string;
+  startTime: string; // ISO
+  endTime: string;   // ISO
+  durationSeconds: number;
+  manual: boolean;
+  tags: string[];
+  createdAt: string;
+}
+
+export interface ActiveTimer {
+  id: string;
+  taskId: string | null;
+  projectId: string | null;
+  description: string;
+  startedAt: number | null; // epoch ms when currently running, null if paused
+  accumulatedSeconds: number;
+  isRunning: boolean;
+}
+
+export interface FocusDistraction {
+  id: string;
+  note: string;
+  timestamp: string;
+}
+
+export interface FocusSession {
+  id: string;
+  mode: 'pomodoro' | 'deep_work' | 'custom';
+  focusMinutes: number;
+  breakMinutes: number;
+  taskId: string | null;
+  projectId: string | null;
+  distractions: FocusDistraction[];
+  completed: boolean;
+  startedAt: string;
+  completedAt: string;
+}
+
+export type AutomationTrigger =
+  | 'task_overdue'
+  | 'task_completed'
+  | 'habit_missed'
+  | 'deadline_approaching'
+  | 'task_created';
+
+export type AutomationActionType =
+  | 'mark_review'
+  | 'highlight_task'
+  | 'update_project_progress'
+  | 'create_reminder_event'
+  | 'add_tag';
+
+export interface AutomationRule {
+  id: string;
+  name: string;
+  description: string;
+  enabled: boolean;
+  trigger: AutomationTrigger;
+  condition: {
+    priority?: Priority | 'any';
+    daysBefore?: number;
+    projectId?: string | 'any';
+  };
+  action: AutomationActionType;
+  actionValue: string;
+  runCount: number;
+  lastRunAt: string | null;
+  createdAt: string;
+}
+
+export interface AutomationLog {
+  id: string;
+  ruleId: string;
+  ruleName: string;
+  targetId: string;
+  targetLabel: string;
+  message: string;
+  timestamp: string;
+}
+
+export type ReviewPeriodType = 'daily' | 'weekly' | 'monthly';
+
+export interface ReviewEntry {
+  id: string;
+  type: ReviewPeriodType;
+  periodKey: string; // e.g., 2026-11-26, 2026-W48, 2026-11
+  wins: string;
+  challenges: string;
+  focusNext: string;
+  rating: number; // 1-5
+  completedTaskCount: number;
+  unfinishedTaskCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ActivityItem {
+  id: string;
+  entityType: 'task' | 'project' | 'event' | 'note' | 'habit' | 'goal' | 'time' | 'focus' | 'automation' | 'review';
+  entityId: string;
+  action: string;
+  summary: string;
+  timestamp: string;
+}
+
+export interface UserPreferences {
+  id: 'default';
+  userName: string;
+  theme: 'light' | 'dark';
+  defaultTaskPriority: Priority;
+  defaultTaskEstimate: number;
+  dailyFocusGoalMinutes: number;
+  pomodoroFocusMinutes: number;
+  pomodoroShortBreak: number;
+  pomodoroLongBreak: number;
+  weekStartsOn: 0 | 1;
+  compactDensity: boolean;
+}
+
+export interface BackupSnapshot {
+  id: string;
+  label: string;
+  createdAt: string;
+  payloadJson: string;
+  itemCount: number;
+}
+
+export interface WorkSphereExportPayload {
+  schemaVersion: number;
+  exportedAt: string;
+  tasks: Task[];
+  projects: Project[];
+  events: CalendarEvent[];
+  notes: Note[];
+  notebooks: Notebook[];
+  folders: NoteFolder[];
+  habits: Habit[];
+  goals: Goal[];
+  timeEntries: TimeEntry[];
+  activeTimer: ActiveTimer | null;
+  focusSessions: FocusSession[];
+  automationRules: AutomationRule[];
+  automationLogs: AutomationLog[];
+  reviews: ReviewEntry[];
+  activities: ActivityItem[];
+  preferences: UserPreferences;
+}
+
+export type CreativePostCategory =
+  | 'Design Systems'
+  | 'Deep Focus'
+  | 'Visual Planning'
+  | 'Habit Craft'
+  | 'Knowledge';
+
+export interface CreativePost {
+  id: string;
+  title: string;
+  excerpt: string;
+  body: string;
+  category: CreativePostCategory;
+  authorName: string;
+  authorRole: string;
+  readTimeMinutes: number;
+  coverImage: string;
+  accentColor: string;
+  likes: number;
+  likedByCurrentUser: boolean;
+  publishedAt: string;
+  featured: boolean;
+}
+
+export interface AuthUserRecord {
+  id: string;
+  name: string;
+  email: string; // normalized lowercase
+  passwordHashHex: string;
+  saltHex: string;
+  createdAt: string;
+}
+
+export interface AuthSessionUser {
+  id: string;
+  name: string;
+  email: string;
+}
+
+// Vibrant creative color swatches for projects, habits, and categories
+export const LAVENDER_PALETTE = [
+  { name: 'Electric Violet', hex: '#7C3AED' },
+  { name: 'Hot Magenta', hex: '#EC4899' },
+  { name: 'Bright Tangerine', hex: '#F97316' },
+  { name: 'Vivid Emerald', hex: '#10B981' },
+  { name: 'Marigold Amber', hex: '#F59E0B' },
+  { name: 'Crimson Rose', hex: '#F43F5E' },
+  { name: 'Orchid Purple', hex: '#A855F7' },
+  { name: 'Fuchsia Glow', hex: '#D946EF' },
+] as const;
