@@ -922,3 +922,302 @@ export const useWorkSphereStore = create<WorkSphereState>((set, get) => ({
       }
     }
 
+    if (template.note) {
+      let notebookId = get().notebooks[0]?.id;
+      if (!notebookId) {
+        const nb = await get().addNotebook('Workspace Notes', '#6D4CC3');
+        notebookId = nb.id;
+      }
+      await get().addNote({
+        title: template.note.title,
+        content: template.note.content,
+        tags: template.note.tags,
+        notebookId,
+      });
+    }
+
+    if (template.habits) {
+      for (const h of template.habits) {
+        await get().addHabit({
+          name: h.name,
+          category: h.category,
+          color: h.color,
+        });
+      }
+    }
+
+    if (template.goal) {
+      await get().addGoal({
+        title: template.goal.title,
+        description: template.goal.description,
+        horizon: template.goal.horizon,
+        deadline: addDays(today, template.goal.deadlineOffsetDays),
+        linkedProjectIds: createdProjectId ? [createdProjectId] : [],
+        linkedTaskIds: createdTaskIds,
+        milestones: template.goal.milestones.map((m) => ({
+          id: generateId('gms'),
+          title: m,
+          completed: false,
+          dueDate: null,
+        })),
+      });
+    }
+
+    get().showToast(`Applied template "${template.name}"`);
+    set({ activeView: template.targetView });
+  },
+
+  // --- Settings & Data Management ---
+  updatePreferences: async (patch) => {
+    const next: UserPreferences = { ...get().preferences, ...patch, id: 'default' };
+    await putItem('preferences', next);
+    set({ preferences: next });
+  },
+
+  createBackup: async (label) => {
+    const snap = await createBackupSnapshot(label);
+    set((s) => ({ backups: [snap, ...s.backups] }));
+    get().showToast(`Created local backup "${snap.label}"`);
+    return snap;
+  },
+
+  restoreBackup: async (backupId) => {
+    const snap = get().backups.find((b) => b.id === backupId);
+    if (!snap) return;
+    const parsed = JSON.parse(snap.payloadJson);
+    await importWorkspacePayload(parsed);
+    await get().hydrate();
+    get().showToast(`Restored backup "${snap.label}"`);
+  },
+
+  deleteBackup: async (backupId) => {
+    await deleteItem('backups', backupId);
+    set((s) => ({ backups: s.backups.filter((b) => b.id !== backupId) }));
+  },
+
+  exportJson: async () => {
+    const payload = await exportWorkspacePayload();
+    return JSON.stringify(payload, null, 2);
+  },
+
+  importJson: async (jsonText) => {
+    const parsed = JSON.parse(jsonText);
+    await importWorkspacePayload(parsed);
+    await get().hydrate();
+    get().showToast('Workspace data imported successfully');
+  },
+
+  loadSampleWorkspace: async () => {
+    const seed = createSeedWorkspaceData();
+    await importWorkspacePayload({
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      ...seed,
+    });
+    await get().hydrate();
+    get().showToast('Loaded sample productivity workspace');
+  },
+
+  resetWorkspace: async () => {
+    await clearAllWorkspaceData();
+    await get().hydrate();
+    set({ selectedTaskId: null, selectedProjectId: null, selectedNoteId: null });
+    get().showToast('Workspace reset to clean state');
+  },
+
+  // --- Auth & Landing Gate ---
+  setShowLanding: (show) => {
+    if (!show && !get().currentUser) {
+      get().requestEnterWorkspace();
+      return;
+    }
+    set({ showLanding: show });
+  },
+
+  openLoginModal: (message) =>
+    set({
+      authModalOpen: true,
+      authGateMessage:
+        message ?? 'Sign in or create an account to enter WorkSphere.',
+    }),
+
+  closeLoginModal: () => set({ authModalOpen: false, pendingAuthAction: null }),
+
+  requestEnterWorkspace: () => {
+    if (get().currentUser) {
+      set({ showLanding: false });
+      return;
+    }
+    set({
+      authModalOpen: true,
+      authGateMessage: 'Please sign in to enter your WorkSphere workspace.',
+      pendingAuthAction: { type: 'enter_workspace' },
+    });
+  },
+
+  requestOpenPost: (postId) => {
+    if (get().currentUser) {
+      set({ activePostId: postId });
+      return;
+    }
+    set({
+      authModalOpen: true,
+      authGateMessage: 'Please sign in to read the full creative post and interact.',
+      pendingAuthAction: { type: 'open_post', postId },
+    });
+  },
+
+  requestPublishPost: () => {
+    if (get().currentUser) {
+      set({ publishPostModalOpen: true });
+      return;
+    }
+    set({
+      authModalOpen: true,
+      authGateMessage: 'Please sign in to publish a creative post.',
+      pendingAuthAction: { type: 'publish_post' },
+    });
+  },
+
+  setActivePostId: (postId) => set({ activePostId: postId }),
+  setPublishPostModalOpen: (open) => set({ publishPostModalOpen: open }),
+
+  registerAccount: async (input) => {
+    const { authUsers, pendingAuthAction } = get();
+    const { record, error } = await createLocalAuthRecord(input, authUsers);
+    if (!record || error) {
+      return { ok: false, error: error ?? 'Could not create account.' };
+    }
+
+    await putItem('authUsers', record);
+    const sessionUser: AuthSessionUser = {
+      id: record.id,
+      name: record.name,
+      email: record.email,
+    };
+
+    const nextPrefs: UserPreferences = {
+      ...get().preferences,
+      userName: record.name,
+      id: 'default',
+    };
+    await putItem('preferences', nextPrefs);
+
+    const enterWorkspace =
+      !pendingAuthAction || pendingAuthAction.type === 'enter_workspace';
+    const nextPostId =
+      pendingAuthAction?.type === 'open_post' ? pendingAuthAction.postId : null;
+    const openPublish = pendingAuthAction?.type === 'publish_post';
+
+    set({
+      authUsers: [...authUsers, record],
+      currentUser: sessionUser,
+      preferences: nextPrefs,
+      authModalOpen: false,
+      pendingAuthAction: null,
+      showLanding: !enterWorkspace,
+      activePostId: nextPostId,
+      publishPostModalOpen: openPublish,
+    });
+    get().showToast(`Welcome to WorkSphere, ${record.name}`);
+    return { ok: true };
+  },
+
+  signInAccount: async (email, password) => {
+    const { authUsers, pendingAuthAction } = get();
+    const { user, error } = await verifyLocalCredentials(email, password, authUsers);
+    if (!user || error) {
+      return { ok: false, error: error ?? 'Invalid credentials.' };
+    }
+
+    const nextPrefs: UserPreferences = {
+      ...get().preferences,
+      userName: user.name,
+      id: 'default',
+    };
+    await putItem('preferences', nextPrefs);
+
+    const enterWorkspace =
+      !pendingAuthAction || pendingAuthAction.type === 'enter_workspace';
+    const nextPostId =
+      pendingAuthAction?.type === 'open_post' ? pendingAuthAction.postId : null;
+    const openPublish = pendingAuthAction?.type === 'publish_post';
+
+    set({
+      currentUser: user,
+      preferences: nextPrefs,
+      authModalOpen: false,
+      pendingAuthAction: null,
+      showLanding: !enterWorkspace,
+      activePostId: nextPostId,
+      publishPostModalOpen: openPublish,
+    });
+    get().showToast(`Signed in as ${user.name}`);
+    return { ok: true };
+  },
+
+  signOutAccount: () => {
+    set({
+      currentUser: null,
+      showLanding: true,
+      activePostId: null,
+      publishPostModalOpen: false,
+      commandPaletteOpen: false,
+    });
+    get().showToast('Signed out');
+  },
+
+  // --- Creative Posts ---
+  addCreativePost: async (input) => {
+    const user = get().currentUser;
+    if (!user) {
+      get().requestPublishPost();
+      return null;
+    }
+
+    const words = input.body.trim().split(/\s+/).filter(Boolean).length;
+    const post: CreativePost = {
+      id: generateId('post'),
+      title: input.title.trim(),
+      excerpt: input.excerpt.trim() || input.body.trim().slice(0, 140),
+      body: input.body.trim(),
+      category: input.category,
+      authorName: user.name,
+      authorRole: 'WorkSphere Member',
+      readTimeMinutes: Math.max(2, Math.round(words / 180)),
+      coverImage: input.coverImage || HERO_LANDING_IMAGE,
+      accentColor: input.accentColor,
+      likes: 1,
+      likedByCurrentUser: true,
+      publishedAt: new Date().toISOString(),
+      featured: false,
+    };
+
+    await putItem('creativePosts', post);
+    set((s) => ({
+      creativePosts: [post, ...s.creativePosts],
+      publishPostModalOpen: false,
+    }));
+    get().showToast(`Published "${post.title}"`);
+    return post;
+  },
+
+  toggleLikeCreativePost: async (postId) => {
+    if (!get().currentUser) {
+      get().requestOpenPost(postId);
+      return;
+    }
+    const existing = get().creativePosts.find((p) => p.id === postId);
+    if (!existing) return;
+    const nextLiked = !existing.likedByCurrentUser;
+    const updated: CreativePost = {
+      ...existing,
+      likedByCurrentUser: nextLiked,
+      likes: Math.max(0, existing.likes + (nextLiked ? 1 : -1)),
+    };
+    await putItem('creativePosts', updated);
+    set((s) => ({
+      creativePosts: s.creativePosts.map((p) => (p.id === postId ? updated : p)),
+    }));
+  },
+}));
