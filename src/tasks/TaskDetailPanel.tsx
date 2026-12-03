@@ -407,3 +407,188 @@ export function TaskDetailPanel() {
           </form>
         </div>
 
+        {/* Tags */}
+        <div className="border-t border-[var(--ws-border)] pt-4">
+          <h4 className="mb-2 text-xs font-semibold text-[var(--ws-text)]">Tags</h4>
+          <div className="mb-2 flex flex-wrap gap-2 text-xs">
+            {task.tags.length === 0 ? (
+              <span className="text-[var(--ws-text-secondary)]">No tags</span>
+            ) : (
+              task.tags.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() =>
+                    updateTask(task.id, { tags: task.tags.filter((t) => t !== tag) })
+                  }
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[#6D4CC3] hover:underline"
+                >
+                  <span>#{tag}</span>
+                  <X className="h-3 w-3" />
+                </button>
+              ))
+            )}
+          </div>
+          <form onSubmit={handleAddTag} className="flex gap-2">
+            <input
+              type="text"
+              value={newTag}
+              onChange={(e) => setNewTag(e.target.value)}
+              placeholder="Add tag..."
+              className="flex-1 rounded-lg border border-[var(--ws-border)] bg-[var(--ws-bg)] px-2.5 py-1.5 text-xs text-[var(--ws-text)]"
+            />
+            <button
+              type="submit"
+              className="rounded-lg bg-[var(--ws-soft-lavender)] px-3 py-1.5 text-xs font-semibold text-[#6D4CC3]"
+            >
+              Add
+            </button>
+          </form>
+        </div>
+
+        {/* Dependencies */}
+        <div className="border-t border-[var(--ws-border)] pt-4">
+          <h4 className="mb-2 text-xs font-semibold text-[var(--ws-text)]">Dependencies</h4>
+          <select
+            value=""
+            onChange={(e) => {
+              const depId = e.target.value;
+              if (!depId || task.dependencies.includes(depId)) return;
+              if (wouldCreateDependencyCycle(tasks, task.id, depId)) {
+                showToast('Cannot add dependency: circular reference detected');
+                return;
+              }
+              updateTask(task.id, { dependencies: [...task.dependencies, depId] });
+            }}
+            className="w-full rounded-lg border border-[var(--ws-border)] bg-[var(--ws-bg)] px-2.5 py-1.5 text-xs text-[var(--ws-text)]"
+          >
+            <option value="">Add blocking task...</option>
+            {tasks
+              .filter(
+                (other) =>
+                  other.id !== task.id &&
+                  !other.archived &&
+                  !task.dependencies.includes(other.id) &&
+                  !wouldCreateDependencyCycle(tasks, task.id, other.id)
+              )
+              .map((other) => (
+                <option key={other.id} value={other.id}>
+                  {other.title}
+                </option>
+              ))}
+          </select>
+          {task.dependencies.length > 0 && (
+            <div className="mt-2 space-y-1">
+              {task.dependencies.map((depId) => {
+                const depTask = tasks.find((t) => t.id === depId);
+                if (!depTask) return null;
+                return (
+                  <div key={depId} className="flex items-center justify-between text-xs">
+                    <span className="truncate text-[var(--ws-text)]">
+                      {depTask.title} ({depTask.status.replace('_', ' ')})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateTask(task.id, {
+                          dependencies: task.dependencies.filter((d) => d !== depId),
+                        })
+                      }
+                      className="text-[var(--ws-text-secondary)] hover:text-[var(--ws-error-text)]"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Local Attachments */}
+        <div className="border-t border-[var(--ws-border)] pt-4">
+          <div className="mb-2 flex items-center justify-between">
+            <h4 className="text-xs font-semibold text-[var(--ws-text)]">
+              Local Attachments ({task.attachments.length})
+            </h4>
+            <label className="flex cursor-pointer items-center gap-1 text-xs font-semibold text-[#6D4CC3] hover:underline">
+              <Paperclip className="h-3.5 w-3.5" />
+              <span>Attach file</span>
+              <input type="file" className="hidden" onChange={handleFileAttach} />
+            </label>
+          </div>
+          {task.attachments.length > 0 && (
+            <div className="space-y-1.5">
+              {task.attachments.map((att) => (
+                <div
+                  key={att.id}
+                  className="flex items-center justify-between rounded-lg border border-[var(--ws-border)] px-2.5 py-1.5 text-xs"
+                >
+                  <span className="truncate">{att.name}</span>
+                  <div className="flex items-center gap-2">
+                    <a
+                      href={att.dataUrl}
+                      download={att.name}
+                      className="text-[#6D4CC3] hover:underline"
+                      aria-label={`Download ${att.name}`}
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateTask(task.id, {
+                          attachments: task.attachments.filter((a) => a.id !== att.id),
+                        })
+                      }
+                      className="text-[var(--ws-text-secondary)] hover:text-[var(--ws-error-text)]"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Comments & History */}
+        <div className="border-t border-[var(--ws-border)] pt-4">
+          <h4 className="mb-2 text-xs font-semibold text-[var(--ws-text)]">
+            Comments ({task.comments.length})
+          </h4>
+          <form onSubmit={handleAddComment} className="mb-3 flex gap-2">
+            <input
+              type="text"
+              value={newComment}
+              onChange={(e) => setNewComment(e.target.value)}
+              placeholder="Write a comment or progress update..."
+              className="flex-1 rounded-lg border border-[var(--ws-border)] bg-[var(--ws-bg)] px-2.5 py-1.5 text-xs text-[var(--ws-text)]"
+            />
+            <button
+              type="submit"
+              aria-label="Post comment"
+              className="rounded-lg bg-[#6D4CC3] px-2.5 py-1.5 text-white hover:bg-[#5B3BB0]"
+            >
+              <Send className="h-3.5 w-3.5" />
+            </button>
+          </form>
+          <div className="space-y-2.5">
+            {task.comments.map((cmt) => (
+              <div
+                key={cmt.id}
+                className="rounded-xl bg-[var(--ws-surface-soft)] px-3 py-2 text-xs"
+              >
+                <div className="flex items-center justify-between text-[11px] text-[var(--ws-text-secondary)]">
+                  <span className="font-semibold text-[var(--ws-text)]">{cmt.author}</span>
+                  <span>{formatTimeFromIso(cmt.createdAt)}</span>
+                </div>
+                <p className="mt-1 text-[var(--ws-text)]">{cmt.text}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
